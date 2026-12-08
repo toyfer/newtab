@@ -187,6 +187,11 @@ body {
 .card .name { font-weight: 600; font-size: .92rem; line-height: 1.35; }
 .card .desc { display: block; color: var(--muted); font-size: .76rem; line-height: 1.35; }
 
+/* そのほかのツール: 一段落とした見た目 */
+.group.subtle .card { padding: 9px 12px; box-shadow: none; }
+.group.subtle .card .mono { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+.group.subtle .card .name { font-weight: 500; }
+
 footer {
   border-top: 1px solid var(--header-border);
   margin-top: 8px;

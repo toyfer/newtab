@@ -4,6 +4,8 @@
    リンク設定 — 編集はここだけ。
    グループごとに見出し（title）とリンク（name / url / desc）を並べる。
    desc は省略可。並び順がそのまま表示順になる。
+   グループに lazy: true を付けると、そのグループは初回描画の後で
+   遅れて描画される（よく使うが急がないもの用）。付けないグループが先に描画される。
    ===================================================================== */
 const CONFIG = {
   groups: [
@@ -17,12 +19,25 @@ const CONFIG = {
     },
     {
       title: 'よく使う',
+      lazy: true,
       links: [
         { name: 'GitHub', url: 'https://github.com/', desc: 'リポジトリ', mono: 'GH' },
         { name: 'Gmail', url: 'https://mail.google.com/', desc: 'メール', mono: 'GM' },
         { name: 'Google カレンダー', url: 'https://calendar.google.com/', desc: '予定', mono: 'GC' },
         { name: 'Google ドライブ', url: 'https://drive.google.com/', desc: 'ファイル', mono: 'GD' },
         { name: 'YouTube', url: 'https://www.youtube.com/', desc: '動画', mono: 'YT' },
+      ],
+    },
+    {
+      /* たまに使う自作ツール。捨てずに残すが、先描画には入れない。
+         subtle: true で見た目も一段落とす。 */
+      title: 'そのほかのツール',
+      lazy: true,
+      subtle: true,
+      links: [
+        { name: 'カスタムカレンダー', url: 'https://toyfer.github.io/custom-calendar/', desc: 'Google カレンダー UI' },
+        { name: 'ブックマーク変換', url: 'https://toyfer.github.io/bookmarks-to-html/', desc: 'ブックマークを HTML へ' },
+        { name: '子供向け時計', url: 'https://toyfer.github.io/child_clock/', desc: 'アナログ時計の学習' },
       ],
     },
   ],
@@ -70,44 +85,77 @@ function tick() {
 tick();
 setInterval(tick, 1000);
 
-/* ---- リンクグリッド描画 ---- */
+/* ---- リンクグリッド描画（2フェーズ） ----
+   renderCritical: lazy でないグループを即座に描画する。
+   renderLazy:     lazy: true のグループを、初回描画の後（load / アイドル時）に描画する。
+   セクションの器は表示順どおり先に全部作るので、遅延描画で
+   先に描画した内容が押し動かされることはない（lazy は常に後方に置くこと）。 */
 const groupsEl = document.getElementById('groups');
-for (const group of CONFIG.groups) {
-  const section = document.createElement('section');
-  section.className = 'group';
-  const h2 = document.createElement('h2');
-  h2.textContent = group.title;
-  section.appendChild(h2);
 
+function buildCard(link) {
+  const a = document.createElement('a');
+  a.className = 'card';
+  a.href = link.url;
+
+  const mono = document.createElement('span');
+  mono.className = 'mono';
+  mono.textContent = link.mono || link.name.charAt(0);
+  if (mono.textContent.length >= 2) mono.style.fontSize = '.78rem';
+  a.appendChild(mono);
+
+  const texts = document.createElement('span');
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = link.name;
+  texts.appendChild(name);
+  if (link.desc) {
+    const desc = document.createElement('span');
+    desc.className = 'desc';
+    desc.textContent = link.desc;
+    texts.appendChild(desc);
+  }
+  a.appendChild(texts);
+  return a;
+}
+
+function fillGroup(section, group) {
   const grid = document.createElement('div');
   grid.className = 'grid';
-  for (const link of group.links) {
-    const a = document.createElement('a');
-    a.className = 'card';
-    a.href = link.url;
-
-    const mono = document.createElement('span');
-    mono.className = 'mono';
-    mono.textContent = link.mono || link.name.charAt(0);
-    if (mono.textContent.length >= 2) mono.style.fontSize = '.78rem';
-    a.appendChild(mono);
-
-    const texts = document.createElement('span');
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = link.name;
-    texts.appendChild(name);
-    if (link.desc) {
-      const desc = document.createElement('span');
-      desc.className = 'desc';
-      desc.textContent = link.desc;
-      texts.appendChild(desc);
-    }
-    a.appendChild(texts);
-    grid.appendChild(a);
-  }
+  for (const link of group.links) grid.appendChild(buildCard(link));
   section.appendChild(grid);
-  groupsEl.appendChild(section);
+}
+
+const lazySections = [];
+function renderCritical() {
+  for (const group of CONFIG.groups) {
+    const section = document.createElement('section');
+    section.className = group.subtle ? 'group subtle' : 'group';
+    const h2 = document.createElement('h2');
+    h2.textContent = group.title;
+    section.appendChild(h2);
+    groupsEl.appendChild(section);
+    if (group.lazy) {
+      lazySections.push([section, group]);
+    } else {
+      fillGroup(section, group);
+    }
+  }
+}
+
+let lazyRendered = false;
+function renderLazy() {
+  if (lazyRendered) return;
+  lazyRendered = true;
+  for (const [section, group] of lazySections) fillGroup(section, group);
+}
+
+renderCritical();
+if (lazySections.length > 0) {
+  // load とアイドルの早い方で一度だけ描画する
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(renderLazy, { timeout: 2000 });
+  }
+  window.addEventListener('load', renderLazy);
 }
 
 /* ---- 検索（バング対応） ---- */
