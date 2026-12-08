@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="light dark" />
 <title>新しいタブ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%231a56db'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EN%3C/text%3E%3C/svg%3E" />
 <script>
   // テーマの初期適用（描画前に実行してチラつきを防ぐ。abr-address-normalizer と同じ方式）
   (function () {
@@ -37,12 +38,10 @@
       autocomplete="off" autofocus aria-label="検索" />
     <button type="submit">検索</button>
   </form>
-  <p class="hint">
-    バング対応: <code>!y</code> YouTube / <code>!gh</code> GitHub / <code>!w</code> Wikipedia /
-    <code>!m</code> マップ / <code>!z</code> 全銀検索 / <code>!p</code> 郵便番号検索 / <code>!a</code> 住所正規化
-  </p>
+  <p class="hint" id="bang-hint"></p>
 
   <main id="groups"></main>
+  <noscript><p class="hint">リンク一覧の表示には JavaScript が必要です。</p></noscript>
 
   <footer>
     <p>toyfer のスタートページ — リンクの編集は <code>app.js</code> の CONFIG を書き換えるだけです。</p>

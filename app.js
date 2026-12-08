@@ -15,20 +15,20 @@ const CONFIG = {
         { name: '郵便番号検索', url: 'https://toyfer.github.io/postal-search/', desc: '郵便番号・住所の検索' },
         { name: 'カスタムカレンダー', url: 'https://toyfer.github.io/custom-calendar/', desc: 'Google カレンダー UI' },
         { name: 'ブックマーク変換', url: 'https://toyfer.github.io/bookmarks-to-html/', desc: 'ブックマークを HTML へ' },
-        { name: 'LINE → CSV', url: 'https://toyfer.github.io/line-to-csv/', desc: 'トーク履歴を CSV 化' },
+        { name: 'LINE → CSV', url: 'https://toyfer.github.io/line-to-csv/', desc: 'トーク履歴を CSV 化', mono: 'LC' },
         { name: 'Markdown → CSV', url: 'https://toyfer.github.io/md-to-csv/', desc: 'MD ファイルを CSV 化' },
-        { name: 'LINE トーク変換', url: 'https://toyfer.github.io/line-talk-converter/', desc: 'トーク履歴の変換' },
+        { name: 'LINE トーク変換', url: 'https://toyfer.github.io/line-talk-converter/', desc: 'トーク履歴の変換', mono: 'LT' },
         { name: '子供向け時計', url: 'https://toyfer.github.io/child_clock/', desc: 'アナログ時計の学習' },
       ],
     },
     {
       title: 'よく使う',
       links: [
-        { name: 'GitHub', url: 'https://github.com/', desc: 'リポジトリ' },
-        { name: 'Gmail', url: 'https://mail.google.com/', desc: 'メール' },
-        { name: 'Google カレンダー', url: 'https://calendar.google.com/', desc: '予定' },
-        { name: 'Google ドライブ', url: 'https://drive.google.com/', desc: 'ファイル' },
-        { name: 'YouTube', url: 'https://www.youtube.com/', desc: '動画' },
+        { name: 'GitHub', url: 'https://github.com/', desc: 'リポジトリ', mono: 'GH' },
+        { name: 'Gmail', url: 'https://mail.google.com/', desc: 'メール', mono: 'GM' },
+        { name: 'Google カレンダー', url: 'https://calendar.google.com/', desc: '予定', mono: 'GC' },
+        { name: 'Google ドライブ', url: 'https://drive.google.com/', desc: 'ファイル', mono: 'GD' },
+        { name: 'YouTube', url: 'https://www.youtube.com/', desc: '動画', mono: 'YT' },
       ],
     },
   ],
@@ -45,6 +45,12 @@ const CONFIG = {
     p: 'https://toyfer.github.io/postal-search/',
     a: 'https://toyfer.github.io/abr-address-normalizer/',
   },
+
+  /* バングのヒント表示（検索欄の下に並ぶ）。bangs と対応させること。 */
+  bangHints: [
+    ['!g', 'Google'], ['!y', 'YouTube'], ['!gh', 'GitHub'], ['!w', 'Wikipedia'],
+    ['!m', 'マップ'], ['!z', '全銀検索'], ['!p', '郵便番号検索'], ['!a', '住所正規化'],
+  ],
 };
 /* ==================== リンク設定ここまで ==================== */
 
@@ -88,7 +94,8 @@ for (const group of CONFIG.groups) {
 
     const mono = document.createElement('span');
     mono.className = 'mono';
-    mono.textContent = link.name.charAt(0);
+    mono.textContent = link.mono || link.name.charAt(0);
+    if (mono.textContent.length >= 2) mono.style.fontSize = '.78rem';
     a.appendChild(mono);
 
     const texts = document.createElement('span');
@@ -99,7 +106,6 @@ for (const group of CONFIG.groups) {
     if (link.desc) {
       const desc = document.createElement('span');
       desc.className = 'desc';
-      desc.style.display = 'block';
       desc.textContent = link.desc;
       texts.appendChild(desc);
     }
@@ -116,15 +122,28 @@ const input = document.getElementById('search-input');
 form.addEventListener('submit', (e) => {
   const q = input.value.trim();
   const m = q.match(/^!(\w+)\s*(.*)$/);
-  if (m && CONFIG.bangs[m[1]]) {
+  const bang = m ? m[1].toLowerCase() : null;
+  if (m && CONFIG.bangs[bang]) {
     e.preventDefault();
-    const target = CONFIG.bangs[m[1]];
+    const target = CONFIG.bangs[bang];
     location.href = target.includes('{q}')
       ? target.replace('{q}', encodeURIComponent(m[2]))
       : target;
   }
   // バングが無ければ form の既定動作（Google 検索）に任せる
 });
+
+/* ---- バングヒントの描画（CONFIG が唯一の出どころ） ---- */
+const hintEl = document.getElementById('bang-hint');
+if (hintEl) {
+  hintEl.append('バング対応: ');
+  CONFIG.bangHints.forEach(([bang, label], i) => {
+    if (i > 0) hintEl.append(' / ');
+    const code = document.createElement('code');
+    code.textContent = bang;
+    hintEl.append(code, ` ${label}`);
+  });
+}
 
 /* `/` キーで検索欄にフォーカス（Homer と同じ流儀） */
 document.addEventListener('keydown', (e) => {
