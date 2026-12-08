@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="system">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light dark" />
+<title>新しいタブ</title>
+<script>
+  // テーマの初期適用（描画前に実行してチラつきを防ぐ。abr-address-normalizer と同じ方式）
+  (function () {
+    try {
+      var t = localStorage.getItem('newtab-theme');
+      if (['light', 'dark', 'system'].includes(t)) {
+        document.documentElement.setAttribute('data-theme', t);
+      }
+    } catch (e) { /* localStorage が使えない環境では system のまま */ }
+  })();
+</script>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="greeting" id="greeting">こんにちは</p>
+      <p class="clock" id="clock">--:--</p>
+      <p class="date" id="date">----年--月--日</p>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="表示テーマ">
+      <button type="button" data-theme-set="light" title="ライト">ライト</button>
+      <button type="button" data-theme-set="dark" title="ダーク">ダーク</button>
+      <button type="button" data-theme-set="system" title="OS の設定に合わせる">自動</button>
+    </div>
+  </header>
+
+  <form class="search" id="search-form" action="https://www.google.com/search" method="get">
+    <input type="text" id="search-input" name="q" placeholder="Google で検索（ / キーでフォーカス）"
+      autocomplete="off" autofocus aria-label="検索" />
+    <button type="submit">検索</button>
+  </form>
+  <p class="hint">
+    バング対応: <code>!y</code> YouTube / <code>!gh</code> GitHub / <code>!w</code> Wikipedia /
+    <code>!m</code> マップ / <code>!z</code> 全銀検索 / <code>!p</code> 郵便番号検索 / <code>!a</code> 住所正規化
+  </p>
+
+  <main id="groups"></main>
+
+  <footer>
+    <p>toyfer のスタートページ — リンクの編集は <code>app.js</code> の CONFIG を書き換えるだけです。</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
