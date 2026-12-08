@@ -55,6 +55,18 @@ const CONFIG = {
     a: 'https://toyfer.github.io/abr-address-normalizer/',
   },
 
+  /* 天気ウィジェット（遅延情報ゾーン用）。
+     Open-Meteo（API キー不要）から、初回描画の後にだけ取得する。
+     取得に失敗したらウィジェットは出ない（ページは壊れたように見せない）。
+     場所を変えるときは label / latitude / longitude を書き換える。
+     enabled: false で無効化できる。 */
+  weather: {
+    enabled: true,
+    label: '東松島',
+    latitude: 38.426,
+    longitude: 141.207,
+  },
+
   /* バングのヒント表示（検索欄の下に並ぶ）。bangs と対応させること。 */
   bangHints: [
     ['!g', 'Google'], ['!y', 'YouTube'], ['!gh', 'GitHub'], ['!w', 'Wikipedia'],
@@ -149,13 +161,98 @@ function renderLazy() {
   for (const [section, group] of lazySections) fillGroup(section, group);
 }
 
+/* 遅延フェーズ: リンクの遅延描画と情報ゾーンの初期化を、
+   初回描画の後（load / アイドルの早い方）に一度だけ行う。 */
+let lazyPhaseDone = false;
+function runLazyPhase() {
+  if (lazyPhaseDone) return;
+  lazyPhaseDone = true;
+  renderLazy();
+  initInfoZone();
+}
+
 renderCritical();
-if (lazySections.length > 0) {
-  // load とアイドルの早い方で一度だけ描画する
-  if ('requestIdleCallback' in window) {
-    requestIdleCallback(renderLazy, { timeout: 2000 });
+if ('requestIdleCallback' in window) {
+  requestIdleCallback(runLazyPhase, { timeout: 2000 });
+}
+window.addEventListener('load', runLazyPhase);
+
+/* ---- 遅延情報ゾーン ----
+   提案層で「毎タブ開くには重い」として見送った情報表示（天気など）の置き場。
+   初回描画には一切関与せず、遅延フェーズで初めて外部取得を始める。
+   失敗したら黙って何も出さない。ウィジェットを増やすときは
+   initInfoZone に読み手を足す形で拡張する。 */
+const WMO_WEATHER = {
+  0: '快晴', 1: 'ほぼ晴れ', 2: '晴れ時々曇り', 3: '曇り',
+  45: '霧', 48: '霧',
+  51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '霧雨', 57: '霧雨',
+  61: '雨', 63: '雨', 65: '強い雨', 66: '雨', 67: '雨',
+  71: '雪', 73: '雪', 75: '大雪', 77: '霧雪',
+  80: 'にわか雨', 81: 'にわか雨', 82: '激しいにわか雨',
+  85: 'にわか雪', 86: 'にわか雪',
+  95: '雷雨', 96: '雷雨', 99: '雷雨',
+};
+
+let infoZoneStarted = false;
+function initInfoZone() {
+  if (infoZoneStarted) return;
+  infoZoneStarted = true;
+  loadWeather();
+}
+
+async function loadWeather() {
+  const cfg = CONFIG.weather;
+  const zone = document.getElementById('info-zone');
+  if (!cfg || !cfg.enabled || !zone || typeof fetch !== 'function') return;
+
+  const url = 'https://api.open-meteo.com/v1/forecast'
+    + `?latitude=${cfg.latitude}&longitude=${cfg.longitude}`
+    + '&current=temperature_2m,weather_code'
+    + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+    + '&timezone=Asia%2FTokyo&forecast_days=1';
+
+  try {
+    // ハングした取得が残り続けないようタイムアウトを付ける
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return;
+
+    const data = await res.json();
+    const cur = data.current;
+    const daily = data.daily;
+    if (!cur || !daily) return;
+
+    const card = document.createElement('section');
+    card.className = 'info-card';
+
+    const title = document.createElement('p');
+    title.className = 'info-title';
+    const desc = WMO_WEATHER[cur.weather_code] || '';
+    title.textContent = `${cfg.label}の天気${desc ? ` — ${desc}` : ''}`;
+    card.appendChild(title);
+
+    const body = document.createElement('p');
+    body.className = 'info-body';
+    const parts = [`現在の気温 ${Math.round(cur.temperature_2m)}℃`];
+    if (daily.temperature_2m_max && daily.temperature_2m_min) {
+      parts.push(`最高 ${Math.round(daily.temperature_2m_max[0])}℃ / 最低 ${Math.round(daily.temperature_2m_min[0])}℃`);
+    }
+    const pop = daily.precipitation_probability_max && daily.precipitation_probability_max[0];
+    if (pop !== null && pop !== undefined) parts.push(`降水確率 ${pop}%`);
+    body.textContent = parts.join('　');
+    card.appendChild(body);
+
+    const credit = document.createElement('p');
+    credit.className = 'info-credit';
+    credit.textContent = '出典: Open-Meteo';
+    card.appendChild(credit);
+
+    zone.appendChild(card);
+  } catch (err) {
+    // 失敗時は黙って出さない（新しいタブが壊れて見える方が悪い）
   }
-  window.addEventListener('load', renderLazy);
 }
 
 /* ---- 検索（バング対応） ---- */
