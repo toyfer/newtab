@@ -13,9 +13,6 @@ const CONFIG = {
         { name: '全銀コード検索', url: 'https://toyfer.github.io/zengin-search/', desc: '金融機関・支店コード' },
         { name: '住所正規化', url: 'https://toyfer.github.io/abr-address-normalizer/', desc: 'ABR 正規表記に変換' },
         { name: '郵便番号検索', url: 'https://toyfer.github.io/postal-search/', desc: '郵便番号・住所の検索' },
-        { name: 'カスタムカレンダー', url: 'https://toyfer.github.io/custom-calendar/', desc: 'Google カレンダー UI' },
-        { name: 'ブックマーク変換', url: 'https://toyfer.github.io/bookmarks-to-html/', desc: 'ブックマークを HTML へ' },
-        { name: '子供向け時計', url: 'https://toyfer.github.io/child_clock/', desc: 'アナログ時計の学習' },
       ],
     },
     {
