@@ -18,7 +18,7 @@ describe('Dexie history (schema v2; DB is now v3 after P4)', () => {
     // v1 data untouched by the v2/v3 upgrades; no seeded links (2026-12-13)
     expect(await db.bookmarks.count()).toBe(0);
     expect(await db.commandSettings.count()).toBe(8);
-    expect(db.verno).toBe(3); // v3 = P4 files table (additive; v1/v2 data preserved)
+    expect(db.verno).toBe(4); // v4 = P5 userCommands table (additive; v1/v2/v3 data preserved)
   });
 
   it('enforces the cap (500 by default; small cap honoured)', async () => {

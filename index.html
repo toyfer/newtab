@@ -78,11 +78,35 @@
         <p class="data-meta" id="data-meta">…</p>
         <p class="data-note">データはこのブラウザ内（IndexedDB / localStorage）にのみ保存されます。ブラウザのサイトデータを削除すると消えるため、定期的な export をおすすめします。テーマの変更はターミナルの theme コマンドから行います。</p>
         <p class="data-status" id="data-status" role="status"></p>
+        <div class="data-row">
+          <button type="button" id="btn-backups-refresh">バックアップ一覧を更新</button>
+        </div>
+        <div id="backup-list" class="backup-list"></div>
+      </div>
+    </section>
+
+    <section class="pane data-panel" aria-label="ユーザーコマンド">
+      <div class="pane-header" aria-hidden="true"><span class="pane-index">4</span><span class="pane-title">scripts — ユーザー定義コマンド (QuickJS)</span></div>
+      <div class="pane-body">
+        <div class="data-row">
+          <input type="text" id="uc-name" placeholder="コマンド名 (例: tax)" aria-label="コマンド名" />
+          <input type="text" id="uc-desc" placeholder="説明" aria-label="説明" />
+        </div>
+        <textarea id="uc-code" class="uc-editor" rows="8" spellcheck="false"
+          placeholder="print('hello ' + (args[0] ?? 'world'))" aria-label="スクリプト"></textarea>
+        <div class="data-row">
+          <button type="button" id="btn-uc-check">構文チェック</button>
+          <button type="button" id="btn-uc-save">保存して登録</button>
+          <button type="button" id="btn-uc-new">新規</button>
+        </div>
+        <p class="data-note">スクリプトは QuickJS WASM サンドボックス（Web Worker）で実行されます。DOM・ネットワークには触れず、使えるのは args / print(...) / panel(title, ...lines) だけです。実行時間とメモリに上限があり、暴走時は自動で止まります。</p>
+        <p class="data-status" id="uc-status" role="status"></p>
+        <div id="uc-list" class="backup-list"></div>
       </div>
     </section>
 
     <footer class="tmux-statusbar" aria-hidden="true">
-      <span class="tmux-seg tmux-seg-accent">[newtab]</span><span class="tmux-seg">0:dashboard*</span><span class="tmux-seg">1:weather</span><span class="tmux-seg">2:links</span><span class="tmux-seg">3:data</span>
+      <span class="tmux-seg tmux-seg-accent">[newtab]</span><span class="tmux-seg">0:dashboard*</span><span class="tmux-seg">1:weather</span><span class="tmux-seg">2:links</span><span class="tmux-seg">3:data</span><span class="tmux-seg">4:scripts</span>
       <span class="tmux-seg tmux-seg-right">help でコマンド一覧 — GitHub Pages / fully client-side</span>
     </footer>
   </div>

@@ -20,7 +20,12 @@ import {
   getTheme, setTheme, getLastExport, setLastExport, getSearchTemplate,
 } from './storage/settings';
 import { db, SEED_BANGS, seedIfEmpty, type BookmarkGroup } from './storage/db';
-import { exportJSON, importJSON, exportZIP, importZIP, fullReset } from './storage/backup';
+import { exportJSON, importJSON, exportZIP, importZIP, fullReset, restoreBackup } from './storage/backup';
+import { checkScriptSyntax } from './runtime/sandbox';
+import {
+  deleteUserCommand, getUserCommand, listUserCommands, saveUserCommand,
+  setUserCommandHooks, syncUserCommands,
+} from './runtime/userCommands';
 import { listAllFiles, loadBrowserFiles, fmtSize } from './workspace/files';
 import { CommandRegistry, discoverCommands } from './terminal/registry';
 import { Dispatcher } from './terminal/dispatch';
@@ -57,6 +62,7 @@ let flatLinks: FlatLink[] = [];
 
 const commandRegistry = new CommandRegistry();
 commandRegistry.registerAll(discoverCommands());
+const builtinNames = (): string[] => commandRegistry.all().filter((d) => !d.userDefined).flatMap((d) => [d.name, ...(d.aliases ?? [])]);
 commandRegistry.setData({
   bangs: SEED_BANGS.map((b) => ({ key: b.key, template: b.template })),
   links: flatLinks,
@@ -245,11 +251,147 @@ async function initDbPhase(): Promise<void> {
     if (rows.length > 0) bangs = new Map(rows.map((r) => [r.key, r.template]));
     flatLinks = flattenLinks(groups);
     syncTerminalData();
+    // P5: register stored user commands alongside the built-ins.
+    try { await syncUserCommands(commandRegistry); renderUserCommandList(); } catch { /* registry keeps built-ins */ }
   } catch { /* terminal keeps working on built-in bang defaults */ }
   await refreshFileData();
   await refreshDataMeta();
+  renderBackupList();
 }
 void initDbPhase();
+
+
+// ---------- P5: user commands + editor pane ----------
+
+const ucStatusEl = document.getElementById('uc-status');
+function setUcStatus(msg: string): void { if (ucStatusEl) ucStatusEl.textContent = msg; }
+const ucNameEl = document.getElementById('uc-name') as HTMLInputElement | null;
+const ucDescEl = document.getElementById('uc-desc') as HTMLInputElement | null;
+const ucCodeEl = document.getElementById('uc-code') as HTMLTextAreaElement | null;
+
+function openScriptEditor(name?: string): void {
+  const pane = document.getElementById('uc-code');
+  pane?.scrollIntoView({ block: 'nearest' });
+  if (!name) { if (ucNameEl) ucNameEl.value = ''; if (ucDescEl) ucDescEl.value = ''; if (ucCodeEl) ucCodeEl.value = ''; ucNameEl?.focus(); return; }
+  void (async () => {
+    const rec = await getUserCommand(name);
+    if (!rec) { setUcStatus(`ucmd: 見つかりません: ${name}`); return; }
+    if (ucNameEl) ucNameEl.value = rec.name;
+    if (ucDescEl) ucDescEl.value = rec.description;
+    if (ucCodeEl) ucCodeEl.value = rec.code;
+    ucCodeEl?.focus();
+  })();
+}
+setUserCommandHooks({ registry: commandRegistry, builtinNames, openEditor: openScriptEditor });
+
+function renderUserCommandList(): void {
+  const list = document.getElementById('uc-list');
+  if (!list) return;
+  void (async () => {
+    const recs = await listUserCommands().catch(() => []);
+    list.replaceChildren();
+    for (const rec of recs) {
+      const row = document.createElement('div');
+      row.className = 'backup-row';
+      const label = document.createElement('span');
+      label.textContent = `${rec.name} [user] — ${rec.description}（${rec.updatedAt}）`;
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.textContent = '編集';
+      editBtn.addEventListener('click', () => openScriptEditor(rec.name));
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.textContent = '削除';
+      delBtn.addEventListener('click', () => {
+        void (async () => {
+          if (!window.confirm(`ユーザーコマンド ${rec.name} を削除します。よろしいですか？`)) return;
+          await deleteUserCommand(rec.name);
+          await syncUserCommands(commandRegistry);
+          renderUserCommandList();
+          setUcStatus(`削除しました: ${rec.name}`);
+        })();
+      });
+      row.append(label, editBtn, delBtn);
+      list.append(row);
+    }
+  })();
+}
+
+document.getElementById('btn-uc-check')?.addEventListener('click', () => {
+  void (async () => {
+    const code = ucCodeEl?.value ?? '';
+    if (!code.trim()) { setUcStatus('スクリプトが空です'); return; }
+    const err = await checkScriptSyntax(code);
+    setUcStatus(err ? `構文エラー: ${err}` : '構文 OK');
+  })();
+});
+
+document.getElementById('btn-uc-save')?.addEventListener('click', () => {
+  void (async () => {
+    try {
+      const rec = await saveUserCommand(
+        { name: ucNameEl?.value ?? '', description: ucDescEl?.value ?? '', code: ucCodeEl?.value ?? '' },
+        builtinNames(),
+      );
+      await syncUserCommands(commandRegistry);
+      renderUserCommandList();
+      setUcStatus(`保存して登録しました: ${rec.name} [user]（help / 補完に反映済み）`);
+    } catch (err) {
+      setUcStatus(`保存失敗: ${err instanceof Error ? err.message : '不明なエラー'}（保存されていません）`);
+    }
+  })();
+});
+
+document.getElementById('btn-uc-new')?.addEventListener('click', () => openScriptEditor());
+
+// ---------- Finishing A: backups list + confirmed restore ----------
+
+function renderBackupList(): void {
+  const list = document.getElementById('backup-list');
+  if (!list) return;
+  void (async () => {
+    const records = await db.backups.orderBy('createdAt').reverse().toArray().catch(() => []);
+    list.replaceChildren();
+    if (records.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'data-note';
+      p.textContent = '自動バックアップはまだありません（import 時に作成されます）';
+      list.append(p);
+      return;
+    }
+    for (const rec of records) {
+      const row = document.createElement('div');
+      row.className = 'backup-row';
+      const label = document.createElement('span');
+      label.textContent = `#${rec.id ?? '?'} ${rec.createdAt} — ${rec.reason}`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'このバックアップに復元';
+      btn.addEventListener('click', () => {
+        void (async () => {
+          // Explicit confirmation step before applying a restore.
+          if (!window.confirm(`${rec.createdAt} のバックアップ（${rec.reason}）に復元します。現在のデータは置き換わります。よろしいですか？`)) return;
+          try {
+            const full = rec.data as { backup?: unknown } | null;
+            const isFull = !!full && typeof full === 'object' && 'backup' in full;
+            await restoreBackup(rec);
+            if (linksSlot) await refreshLinks(linksSlot);
+            await initDbPhase();
+            renderBackupList();
+            setStatus(isFull
+              ? 'バックアップから復元しました（設定＋ファイル）'
+              : 'バックアップから復元しました（設定のみ — このレコードはファイルを含みません）');
+          } catch (err) {
+            setStatus(`復元失敗: ${err instanceof Error ? err.message : '不明なエラー'}`);
+          }
+        })();
+      });
+      row.append(label, btn);
+      list.append(row);
+    }
+  })();
+}
+document.getElementById('btn-backups-refresh')?.addEventListener('click', renderBackupList);
 
 // Data management UI.
 document.getElementById('btn-export')?.addEventListener('click', () => {

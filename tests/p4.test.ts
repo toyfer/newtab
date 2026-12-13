@@ -62,7 +62,7 @@ describe('Dexie v3 migration', () => {
 
     const upgraded = new NewtabDB(name);
     await upgraded.open();
-    expect(upgraded.verno).toBe(3);
+    expect(upgraded.verno).toBe(4); // P5: v4 adds the userCommands table (additive)
     const groups = await upgraded.bookmarks.toArray();
     expect(groups).toHaveLength(1);
     expect(groups[0].links[0].name).toBe('Example');

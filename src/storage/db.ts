@@ -54,6 +54,15 @@ export interface StoredFile {
   blob: Blob;
 }
 
+/** P5: a user-defined command — JS source the user wrote, registered as
+    a named command alongside the built-ins (DESIGN.md §5-P5). */
+export interface UserCommand {
+  name: string; // primary key, lowercase command name
+  description: string;
+  code: string;
+  updatedAt: string;
+}
+
 export class NewtabDB extends Dexie {
   bookmarks!: Table<BookmarkGroup, string>;
   widgetSettings!: Table<WidgetSetting, string>;
@@ -61,6 +70,7 @@ export class NewtabDB extends Dexie {
   backups!: Table<BackupRecord, number>;
   history!: Table<HistoryRecord, number>;
   files!: Table<StoredFile, string>;
+  userCommands!: Table<UserCommand, string>;
 
   constructor(name = 'newtab-v2') {
     super(name);
@@ -81,6 +91,10 @@ export class NewtabDB extends Dexie {
     // preserved by Dexie's version upgrade (no upgrade fn needed).
     this.version(3).stores({
       files: 'name, addedAt',
+    });
+    // P5: userCommands table added in version(4) (§5-P5). Additive only.
+    this.version(4).stores({
+      userCommands: 'name, updatedAt',
     });
   }
 }

@@ -293,3 +293,31 @@ body {
 .term-echo-prompt { color: var(--term-accent); font-weight: 700; }
 .term-line { color: var(--term-muted); white-space: pre-wrap; word-break: break-word; }
 .term-panel-line { font-size: 13px; margin: 2px 0; white-space: pre-wrap; }
+
+/* P5: scripts editor pane + backups list (data-pane exception pattern). */
+.uc-editor {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  background: var(--term-surface-2);
+  color: var(--term-text);
+  border: 1px solid var(--term-border);
+  border-radius: 3px;
+  font-family: var(--term-font);
+  font-size: 13px;
+  padding: 8px;
+}
+.data-row input[type="text"] {
+  background: var(--term-surface-2);
+  color: var(--term-text);
+  border: 1px solid var(--term-border);
+  border-radius: 3px;
+  font-family: var(--term-font);
+  padding: 5px 8px;
+}
+.backup-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.backup-row {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  border: 1px solid var(--term-border); border-radius: 3px; padding: 6px 8px;
+  font-size: 12px;
+}

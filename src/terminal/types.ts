@@ -62,6 +62,8 @@ export interface CommandDef {
   aliases?: string[];
   description: string;
   usage?: string;
+  /** P5: true for user-defined commands (marked distinctly in help/list/completion). */
+  userDefined?: boolean;
   run(ctx: CommandContext, args: string[]): Promise<CommandResult> | CommandResult;
 }
 

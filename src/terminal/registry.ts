@@ -41,6 +41,17 @@ export class CommandRegistry {
     this.rebuild();
   }
 
+  /** Remove a command by name (P5: user commands can be deleted). */
+  unregister(name: string): void {
+    const key = name.toLowerCase();
+    const def = this.commands.get(key);
+    if (!def) return;
+    this.commands.delete(key);
+    this.lookup.delete(key);
+    for (const a of def.aliases ?? []) this.lookup.delete(a.toLowerCase());
+    this.rebuild();
+  }
+
   /** Exact match on name or alias (fallback chain stage 1). */
   find(nameOrAlias: string): CommandDef | undefined {
     return this.lookup.get(nameOrAlias.toLowerCase());
@@ -75,7 +86,8 @@ export class CommandRegistry {
     return this.all().map((d) => {
       const alias = d.aliases?.length ? ` (${d.aliases.join(', ')})` : '';
       const usage = d.usage ? ` — ${d.usage}` : '';
-      return `${d.name}${alias}: ${d.description}${usage}`;
+      const mark = d.userDefined ? ' [user]' : '';
+      return `${d.name}${alias}${mark}: ${d.description}${usage}`;
     });
   }
 
@@ -87,8 +99,9 @@ export class CommandRegistry {
   private rebuild(): void {
     const out: CompletionCandidate[] = [];
     for (const d of this.commands.values()) {
-      out.push({ value: d.name, kind: 'command', label: d.description });
-      for (const a of d.aliases ?? []) out.push({ value: a, kind: 'command', label: d.description });
+      const label = d.userDefined ? `[user] ${d.description}` : d.description;
+      out.push({ value: d.name, kind: 'command', label });
+      for (const a of d.aliases ?? []) out.push({ value: a, kind: 'command', label });
     }
     for (const b of this.data.bangs) {
       out.push({ value: `!${b.key}`, kind: 'bang', label: `!${b.key}` });

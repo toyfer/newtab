@@ -6,7 +6,7 @@
 // replace or merge, (4) apply in one transaction. An invalid import
 // changes nothing.
 
-import { db, type BookmarkGroup, type CommandSetting, type WidgetSetting } from './db';
+import { db, type BookmarkGroup, type CommandSetting, type UserCommand, type WidgetSetting } from './db';
 import { applyLocalSettings, snapshotLocalSettings } from './settings';
 
 export interface BackupFile {
@@ -18,13 +18,17 @@ export interface BackupFile {
   widgets: WidgetSetting[];
   commands: CommandSetting[];
   workspace: Record<string, unknown>;
+  /** P5: user-defined commands. Optional so backups written before P5
+      (which have no such field) remain importable (§5-P5). */
+  userCommands?: UserCommand[];
 }
 
 export async function collectBackup(): Promise<BackupFile> {
-  const [bookmarks, widgets, commands] = await Promise.all([
+  const [bookmarks, widgets, commands, userCommands] = await Promise.all([
     db.bookmarks.orderBy('order').toArray(),
     db.widgetSettings.toArray(),
     db.commandSettings.toArray(),
+    db.userCommands.orderBy('name').toArray(),
   ]);
   return {
     app: 'newtab',
@@ -35,6 +39,7 @@ export async function collectBackup(): Promise<BackupFile> {
     widgets,
     commands,
     workspace: {},
+    userCommands,
   };
 }
 
@@ -80,6 +85,17 @@ export function validateBackup(v: unknown): BackupFile {
     }
   }
   if (!isRecord(v.workspace)) throw new Error('workspace の形状が不正です');
+  // userCommands is optional (pre-P5 backups have none); when present
+  // it must be a well-formed array.
+  if (v.userCommands !== undefined) {
+    if (!Array.isArray(v.userCommands)) throw new Error('userCommands が配列ではありません');
+    for (const c of v.userCommands as unknown[]) {
+      if (!isRecord(c) || typeof c.name !== 'string' || typeof c.description !== 'string'
+        || typeof c.code !== 'string' || typeof c.updatedAt !== 'string') {
+        throw new Error('userCommands の形状が不正です');
+      }
+    }
+  }
   return v as unknown as BackupFile;
 }
 
@@ -102,7 +118,7 @@ export async function importJSON(text: string, mode: 'replace' | 'merge'): Promi
   });
 
   // (3)+(4) user-chosen mode, applied in one transaction.
-  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, async () => {
+  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.userCommands, async () => {
     if (mode === 'replace') {
       await db.bookmarks.clear();
       await db.widgetSettings.clear();
@@ -110,12 +126,19 @@ export async function importJSON(text: string, mode: 'replace' | 'merge'): Promi
       await db.bookmarks.bulkPut(incoming.bookmarks);
       await db.widgetSettings.bulkPut(incoming.widgets);
       await db.commandSettings.bulkPut(incoming.commands);
+      // Only when the file carries userCommands: a pre-P5 backup leaves
+      // existing user commands untouched (it never knew about them).
+      if (incoming.userCommands !== undefined) {
+        await db.userCommands.clear();
+        if (incoming.userCommands.length) await db.userCommands.bulkPut(incoming.userCommands);
+      }
     } else {
       // merge: bookmarks merge per group (same id overwrites the group,
       // new groups are added); widgets/commands merge per key (incoming wins).
       await db.bookmarks.bulkPut(incoming.bookmarks);
       await db.widgetSettings.bulkPut(incoming.widgets);
       await db.commandSettings.bulkPut(incoming.commands);
+      if (incoming.userCommands?.length) await db.userCommands.bulkPut(incoming.userCommands);
     }
   });
   // localStorage settings are merged key-wise in both modes (theme/layout
@@ -126,11 +149,12 @@ export async function importJSON(text: string, mode: 'replace' | 'merge'): Promi
 
 /** Full reset: clear all Dexie tables and newtab-v2 localStorage keys. */
 export async function fullReset(): Promise<void> {
-  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.backups, async () => {
+  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.backups, db.userCommands, async () => {
     await db.bookmarks.clear();
     await db.widgetSettings.clear();
     await db.commandSettings.clear();
     await db.backups.clear();
+    await db.userCommands.clear();
   });
   await db.transaction('rw', db.history, db.files, async () => {
     await db.history.clear();
@@ -274,13 +298,20 @@ export async function restoreBackup(record: BackupRecord): Promise<void> {
       return f as unknown as StoredFile;
     });
   }
-  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.files, async () => {
+  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.files, db.userCommands, async () => {
     await db.bookmarks.clear();
     await db.widgetSettings.clear();
     await db.commandSettings.clear();
     await db.bookmarks.bulkPut(backup.bookmarks);
     await db.widgetSettings.bulkPut(backup.widgets);
     await db.commandSettings.bulkPut(backup.commands);
+    // User commands restore only when the record captured them (a
+    // legacy plain record without the field leaves them untouched,
+    // exactly as it leaves files untouched).
+    if (backup.userCommands !== undefined) {
+      await db.userCommands.clear();
+      if (backup.userCommands.length) await db.userCommands.bulkPut(backup.userCommands);
+    }
     if (files) {
       await db.files.clear();
       if (files.length) await db.files.bulkPut(files);
@@ -320,16 +351,18 @@ export async function importZIP(bytes: Uint8Array, mode: 'replace' | 'merge'): P
     lastUsed: meta.lastUsed,
     blob: new Blob([bytes as BlobPart], { type: meta.type }),
   }));
-  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.files, async () => {
+  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.files, db.userCommands, async () => {
     if (mode === 'replace') {
       await db.bookmarks.clear();
       await db.widgetSettings.clear();
       await db.commandSettings.clear();
       await db.files.clear();
+      if (parsed.backup.userCommands !== undefined) await db.userCommands.clear();
     }
     await db.bookmarks.bulkPut(parsed.backup.bookmarks);
     await db.widgetSettings.bulkPut(parsed.backup.widgets);
     await db.commandSettings.bulkPut(parsed.backup.commands);
+    if (parsed.backup.userCommands?.length) await db.userCommands.bulkPut(parsed.backup.userCommands);
     if (storedFiles.length) await db.files.bulkPut(storedFiles);
   });
   applyLocalSettings(parsed.backup.settings);
