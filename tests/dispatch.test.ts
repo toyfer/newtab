@@ -139,6 +139,7 @@ describe('fallback chain (charter order: command → URL → bang → links → 
     const names = discoverCommands().map((d) => d.name).sort();
     // ui3 (2026-12-13): links/data/scripts/close were added as the
     // on-demand mechanism for the formerly always-visible panes.
-    expect(names).toEqual(['calc', 'clear', 'close', 'csv', 'data', 'date', 'diff', 'encode', 'hash', 'help', 'history', 'js', 'json', 'links', 'list', 'load', 'ls', 'open', 'regex', 'rm', 'scripts', 'text', 'theme', 'ucmd', 'xml', 'zip']);
+    // newtab-themes (2026-12-13): `font` was added (lazy webfont switching).
+    expect(names).toEqual(['calc', 'clear', 'close', 'csv', 'data', 'date', 'diff', 'encode', 'font', 'hash', 'help', 'history', 'js', 'json', 'links', 'list', 'load', 'ls', 'open', 'regex', 'rm', 'scripts', 'text', 'theme', 'ucmd', 'xml', 'zip']);
   });
 });

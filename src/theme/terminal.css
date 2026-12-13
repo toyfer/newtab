@@ -23,7 +23,19 @@
    changes only what surrounds the window: the desktop wallpaper
    gradient and the bottom bar — light theme lightens those, dark keeps
    them deep blue-gray, system follows prefers-color-scheme for those
-   surfaces only. */
+   surfaces only.
+
+   Named presets + fonts (2026-12-13, job newtab-themes): when a named
+   preset is selected (`html[data-theme-preset="…"]`), its palette
+   governs the WHOLE surface — window interior, TUI panes, desktop
+   backdrop and bottom bar — through the CSS custom properties below.
+   The legacy light/dark/system modes above keep the ui3 behaviour.
+   Storage: the preset id lives only in the newtab key
+   `newtab-v2:theme-preset`; `suite-theme` only ever receives the
+   preset's base mode (dark), never a preset name (see settings.ts).
+   Fonts: `html[data-font="…"]` swaps `--term-font`; webfonts are
+   loaded lazily on selection only (fonts.ts) — this stylesheet
+   contains no @font-face and fetches nothing. */
 
 /* --- reset / base (formerly supplied by the vendored suite stylesheet) --- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -37,7 +49,8 @@ th, td { border: 1px solid var(--term-border); padding: 4px 8px; text-align: lef
 
 :root {
   color-scheme: dark;
-  /* Window interior: dark in EVERY theme (see theme mapping above). */
+  /* Window interior: dark in EVERY legacy theme (see theme mapping
+     above). Named presets redefine ALL of these per palette. */
   --term-bg: #080c10;
   --term-surface: #0b1013;
   --term-surface-2: #151d15;
@@ -47,8 +60,21 @@ th, td { border: 1px solid var(--term-border); padding: 4px 8px; text-align: lef
   --term-accent: #33ff88;
   --term-accent-dim: #57d38c;
   --term-danger: #ff6b5e;
+  --term-window-bg: rgba(8, 12, 16, 0.96);
+  --term-window-border: rgba(190, 214, 232, 0.28);
+  --term-titlebar-bg: #242b33;
+  --term-titlebar-text: #c8d3dd;
+  --term-titlebar-muted: #8fa3b3;
+  --term-titlebar-border: #11161b;
+  --term-line: var(--term-line);
+  --term-overlay-bg: rgba(8, 12, 16, 0.98);
+  --term-clock: #ffffff;
+  --term-cursor: #d7e3ee;
+  /* The stack always ends in Japanese-capable fallbacks + monospace,
+     so Japanese never falls to a random font. */
   --term-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
-    "Liberation Mono", monospace;
+    "Liberation Mono", "BIZ UDGothic", "Hiragino Kaku Gothic ProN",
+    "Yu Gothic", "Noto Sans CJK JP", monospace;
   /* Desktop + bottom bar (dark values; light/system-light override these). */
   --desktop-bg:
     radial-gradient(ellipse at 72% 18%, rgba(190, 214, 232, 0.38), transparent 42%),
@@ -59,6 +85,7 @@ th, td { border: 1px solid var(--term-border); padding: 4px 8px; text-align: lef
   --bar-text: #eef5fa;
   --bar-muted: #8fa3b3;
   --bar-icon-bg: #2b3641;
+  --bar-icon-on-bg: #155e86;
 }
 
 /* Light theme: ONLY the desktop and the bottom bar lighten.
@@ -89,6 +116,169 @@ html[data-theme="light"] {
   }
 }
 
+/* --- Named presets (job newtab-themes): one palette drives ALL
+   surfaces — window interior, TUI panes, desktop, bottom bar.
+   Placed after the legacy blocks so a preset wins whenever its
+   attribute is present, regardless of data-theme. --- */
+
+/* ayu dark — ayu-colors: bg #0A0E14, fg #B3B1AD, accent #FFB454. */
+html[data-theme-preset="ayu"] {
+  color-scheme: dark;
+  --term-bg: #0a0e14;
+  --term-surface: #0d1017;
+  --term-surface-2: #131721;
+  --term-border: #1f2633;
+  --term-text: #b3b1ad;
+  --term-muted: #626a73;
+  --term-accent: #ffb454;
+  --term-accent-dim: #e6b450;
+  --term-danger: #ff3333;
+  --term-window-bg: rgba(10, 14, 20, 0.97);
+  --term-window-border: rgba(179, 177, 173, 0.25);
+  --term-titlebar-bg: #0d1017;
+  --term-titlebar-text: #b3b1ad;
+  --term-titlebar-muted: #626a73;
+  --term-titlebar-border: #05070a;
+  --term-line: #1f2633;
+  --term-overlay-bg: rgba(10, 14, 20, 0.98);
+  --term-clock: #e8e6df;
+  --term-cursor: #ffb454;
+  --desktop-bg:
+    radial-gradient(ellipse at 72% 18%, rgba(255, 180, 84, 0.10), transparent 42%),
+    radial-gradient(ellipse at 18% 72%, rgba(57, 186, 230, 0.08), transparent 46%),
+    linear-gradient(180deg, #0d1420 0%, #0a0e14 52%, #060910 78%, #0d1420 100%);
+  --bar-bg: rgba(13, 16, 23, 0.94);
+  --bar-border: rgba(179, 177, 173, 0.16);
+  --bar-text: #b3b1ad;
+  --bar-muted: #626a73;
+  --bar-icon-bg: #131721;
+  --bar-icon-on-bg: #273747;
+}
+
+/* ayu mirage — ayu-colors: bg #1F2430, fg #CBCCC6, accent #FFCC66. */
+html[data-theme-preset="ayu-mirage"] {
+  color-scheme: dark;
+  --term-bg: #1f2430;
+  --term-surface: #232834;
+  --term-surface-2: #2b3245;
+  --term-border: #3a4358;
+  --term-text: #cbccc6;
+  --term-muted: #707a8c;
+  --term-accent: #ffcc66;
+  --term-accent-dim: #ffb454;
+  --term-danger: #ff6666;
+  --term-window-bg: rgba(31, 36, 48, 0.97);
+  --term-window-border: rgba(203, 204, 198, 0.22);
+  --term-titlebar-bg: #232834;
+  --term-titlebar-text: #cbccc6;
+  --term-titlebar-muted: #707a8c;
+  --term-titlebar-border: #171b24;
+  --term-line: #343c4e;
+  --term-overlay-bg: rgba(31, 36, 48, 0.98);
+  --term-clock: #edebe6;
+  --term-cursor: #ffcc66;
+  --desktop-bg:
+    radial-gradient(ellipse at 72% 18%, rgba(255, 204, 102, 0.10), transparent 42%),
+    radial-gradient(ellipse at 18% 72%, rgba(92, 207, 230, 0.08), transparent 46%),
+    linear-gradient(180deg, #272e3f 0%, #1f2430 52%, #171b24 78%, #272e3f 100%);
+  --bar-bg: rgba(35, 40, 52, 0.94);
+  --bar-border: rgba(203, 204, 198, 0.16);
+  --bar-text: #cbccc6;
+  --bar-muted: #707a8c;
+  --bar-icon-bg: #2b3245;
+  --bar-icon-on-bg: #33415e;
+}
+
+/* GitHub Dark (Primer) — bg #0d1117, surface #161b22, accent #58a6ff. */
+html[data-theme-preset="github"] {
+  color-scheme: dark;
+  --term-bg: #0d1117;
+  --term-surface: #161b22;
+  --term-surface-2: #21262d;
+  --term-border: #30363d;
+  --term-text: #e6edf3;
+  --term-muted: #7d8590;
+  --term-accent: #58a6ff;
+  --term-accent-dim: #2f81f7;
+  --term-danger: #f85149;
+  --term-window-bg: rgba(13, 17, 23, 0.97);
+  --term-window-border: rgba(230, 237, 243, 0.18);
+  --term-titlebar-bg: #161b22;
+  --term-titlebar-text: #e6edf3;
+  --term-titlebar-muted: #7d8590;
+  --term-titlebar-border: #010409;
+  --term-line: #21262d;
+  --term-overlay-bg: rgba(13, 17, 23, 0.98);
+  --term-clock: #ffffff;
+  --term-cursor: #58a6ff;
+  --desktop-bg:
+    radial-gradient(ellipse at 72% 18%, rgba(88, 166, 255, 0.12), transparent 42%),
+    radial-gradient(ellipse at 18% 72%, rgba(63, 185, 80, 0.06), transparent 46%),
+    linear-gradient(180deg, #11161d 0%, #0d1117 52%, #010409 78%, #11161d 100%);
+  --bar-bg: rgba(22, 27, 34, 0.94);
+  --bar-border: #30363d;
+  --bar-text: #e6edf3;
+  --bar-muted: #7d8590;
+  --bar-icon-bg: #21262d;
+  --bar-icon-on-bg: #1f6feb;
+}
+
+/* VS Code Dark+ — editor #1e1e1e, side bar #252526, accent #007acc,
+   status bar #007acc (the real VS Code status bar is blue). */
+html[data-theme-preset="vscode"] {
+  color-scheme: dark;
+  --term-bg: #1e1e1e;
+  --term-surface: #252526;
+  --term-surface-2: #2d2d2d;
+  --term-border: #3e3e42;
+  --term-text: #d4d4d4;
+  --term-muted: #858585;
+  --term-accent: #569cd6;
+  --term-accent-dim: #007acc;
+  --term-danger: #f48771;
+  --term-window-bg: rgba(30, 30, 30, 0.97);
+  --term-window-border: rgba(212, 212, 212, 0.16);
+  --term-titlebar-bg: #323233;
+  --term-titlebar-text: #cccccc;
+  --term-titlebar-muted: #8b8b8b;
+  --term-titlebar-border: #191919;
+  --term-line: #2b2b2b;
+  --term-overlay-bg: rgba(30, 30, 30, 0.98);
+  --term-clock: #ffffff;
+  --term-cursor: #aeafad;
+  --desktop-bg:
+    radial-gradient(ellipse at 72% 18%, rgba(0, 122, 204, 0.14), transparent 42%),
+    radial-gradient(ellipse at 18% 72%, rgba(86, 156, 214, 0.08), transparent 46%),
+    linear-gradient(180deg, #262626 0%, #1e1e1e 52%, #141414 78%, #262626 100%);
+  --bar-bg: rgba(0, 122, 204, 0.96);
+  --bar-border: #005a96;
+  --bar-text: #ffffff;
+  --bar-muted: rgba(255, 255, 255, 0.75);
+  --bar-icon-bg: rgba(255, 255, 255, 0.14);
+  --bar-icon-on-bg: #005a96;
+}
+
+/* --- Webfont stacks (job newtab-themes): keyed by data-font, set by
+   the pre-render script / font command. The stacks here must match
+   fonts.ts (tests cross-check family names). Selecting a font is
+   what fetches it; these rules alone download nothing. --- */
+html[data-font="mplus1code"] {
+  --term-font: "M PLUS 1 Code", "BIZ UDGothic", "Hiragino Kaku Gothic ProN",
+    "Yu Gothic", "Noto Sans CJK JP", monospace;
+}
+html[data-font="noto-mono-cjk"] {
+  --term-font: "Noto Sans Mono CJK JP", "BIZ UDGothic",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic", monospace;
+}
+html[data-font="biz-udgothic"] {
+  --term-font: "BIZ UDGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic",
+    "Noto Sans CJK JP", monospace;
+}
+html[data-font="jetbrains"] {
+  --term-font: "JetBrains Mono", "BIZ UDGothic", "Hiragino Kaku Gothic ProN",
+    "Yu Gothic", "Noto Sans CJK JP", monospace;
+}
+
 html, body { height: 100%; }
 
 body {
@@ -115,7 +305,9 @@ body {
   display: flex;
   flex-direction: column;
   background: rgba(8, 12, 16, 0.96);
+  background: var(--term-window-bg);
   border: 1px solid rgba(190, 214, 232, 0.28);
+  border-color: var(--term-window-border);
   border-radius: 7px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   overflow: hidden;
@@ -129,13 +321,16 @@ body {
   justify-content: center;
   gap: 6px;
   border-bottom: 1px solid #11161b;
+  border-bottom-color: var(--term-titlebar-border);
   padding: 7px 10px;
   background: #242b33;
+  background: var(--term-titlebar-bg);
   color: #c8d3dd;
+  color: var(--term-titlebar-text);
   font-size: 12px;
   position: relative;
 }
-.term-title-left { position: absolute; left: 10px; color: #8fa3b3; }
+.term-title-left { position: absolute; left: 10px; color: #8fa3b3; color: var(--term-titlebar-muted); }
 .term-title-right { position: absolute; right: 10px; color: var(--term-accent-dim); }
 
 /* Window body: terminal main area (left, widest) + right side column. */
@@ -152,7 +347,7 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #26313b;
+  border-right: 1px solid var(--term-line);
 }
 .terminal-body {
   display: flex;
@@ -178,7 +373,7 @@ body {
 }
 .side-pane {
   border: none;
-  border-bottom: 1px solid #26313b;
+  border-bottom: 1px solid var(--term-line);
   border-radius: 0;
   background: transparent;
   margin: 0;
@@ -201,7 +396,7 @@ body {
   .window-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .pane-terminal { border-right: none; }
   .side-column { grid-template-rows: none; grid-template-columns: 1fr 1fr; }
-  .side-pane { border-bottom: none; border-top: 1px solid #26313b; }
+  .side-pane { border-bottom: none; border-top: 1px solid var(--term-line); }
   .pane-clock .clock { font-size: 24px; }
 }
 
@@ -241,6 +436,7 @@ body {
   display: flex;
   flex-direction: column;
   background: rgba(8, 12, 16, 0.98);
+  background: var(--term-overlay-bg);
 }
 .overlay[hidden] { display: none; }
 .overlay-head {
@@ -301,7 +497,7 @@ body {
   cursor: pointer;
   padding: 0;
 }
-.bar-icon.is-on { background: #155e86; box-shadow: inset 0 -2px #57b7e8; color: #fff; }
+.bar-icon.is-on { background: #155e86; background: var(--bar-icon-on-bg); box-shadow: inset 0 -2px #57b7e8; color: #fff; }
 .tmux-seg { padding: 4px 10px; border-right: 1px solid var(--bar-border); color: var(--bar-muted); }
 .tmux-seg-accent { background: var(--term-accent); color: var(--term-bg); font-weight: 700; }
 .tmux-seg-right { margin-left: auto; border-right: none; border-left: 1px solid var(--bar-border); color: var(--bar-text); }
@@ -326,6 +522,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #fff;
+  color: var(--term-clock);
 }
 
 .date { color: var(--term-muted); margin: 0; font-size: 14px; }
@@ -345,7 +542,7 @@ body {
   align-items: center;
   gap: 8px;
   border: none;
-  border-top: 1px solid #26313b;
+  border-top: 1px solid var(--term-line);
   background: transparent;
   border-radius: 0;
   padding: 9px 14px;
@@ -380,6 +577,7 @@ body {
   width: 8px;
   height: 15px;
   background: #d7e3ee;
+  background: var(--term-cursor);
   flex: none;
 }
 .prompt-line:has(input:placeholder-shown) .term-block-cursor {
@@ -518,5 +716,5 @@ body {
 /* Composition overrides: the terminal main area and the side panes are
    regions of the window, not bordered boxes of their own. */
 .pane-terminal { border: none; border-radius: 0; background: transparent; }
-.side-pane { border: none; border-bottom: 1px solid #26313b; border-radius: 0; background: transparent; }
+.side-pane { border: none; border-bottom: 1px solid var(--term-line); border-radius: 0; background: transparent; }
 .side-pane:last-child { border-bottom: 0; }

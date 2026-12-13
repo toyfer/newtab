@@ -9,11 +9,27 @@
 <script>
   // Theme pre-render application: shared suite key `suite-theme`
   // (light / dark / system), applied before first paint to avoid flicker.
+  // Named presets + webfonts (job newtab-themes, 2026-12-13): the preset
+  // id lives in the newtab-only key `newtab-v2:theme-preset` (NEVER in
+  // the shared `suite-theme`, whose value set stays light/dark/system)
+  // and the font id in `newtab-v2:font`. Both are validated against the
+  // built-in lists and applied as attributes only — the palettes and
+  // font stacks live in CSS, and NO font payload is fetched here (the
+  // earliest module triggers the saved font's load after first paint;
+  // rendering starts with the fallback stack).
   (function () {
     try {
       var t = localStorage.getItem('suite-theme');
       if (t === 'light' || t === 'dark' || t === 'system') {
         document.documentElement.setAttribute('data-theme', t);
+      }
+      var preset = localStorage.getItem('newtab-v2:theme-preset');
+      if (['ayu', 'ayu-mirage', 'github', 'vscode'].indexOf(preset) >= 0) {
+        document.documentElement.setAttribute('data-theme-preset', preset);
+      }
+      var font = localStorage.getItem('newtab-v2:font');
+      if (['mplus1code', 'noto-mono-cjk', 'biz-udgothic', 'jetbrains'].indexOf(font) >= 0) {
+        document.documentElement.setAttribute('data-font', font);
       }
     } catch (e) { /* localStorage unavailable: keep system default */ }
   })();

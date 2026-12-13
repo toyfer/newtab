@@ -18,6 +18,7 @@ import { refreshLinks } from './widgets/links';
 import {
   getTheme, setTheme, getLastExport, setLastExport, getSearchTemplate,
 } from './storage/settings';
+import { initAppearance } from './theme/appearance';
 import { db, SEED_BANGS, seedIfEmpty, type BookmarkGroup } from './storage/db';
 import { exportJSON, importJSON, exportZIP, importZIP, fullReset, restoreBackup } from './storage/backup';
 import { checkScriptSyntax } from './runtime/sandbox';
@@ -46,7 +47,11 @@ for (const w of widgetRegistry.all()) {
 
 // Theme is changed only through the terminal (`theme` command) —
 // input is consolidated into the command line (2026-12-13). The
-// `suite-theme` key/mechanism itself is unchanged.
+// `suite-theme` key/mechanism itself is unchanged. Named presets and
+// webfonts (job newtab-themes) layer on top via newtab-only keys;
+// initAppearance re-asserts the preset attribute and triggers the
+// saved font's lazy load (default state fetches nothing).
+initAppearance();
 
 // ---------- Terminal (P2) ----------
 

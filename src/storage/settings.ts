@@ -30,6 +30,45 @@ export function setTheme(theme: Theme): void {
   document.documentElement.setAttribute('data-theme', theme);
 }
 
+// Named theme presets + webfonts (job newtab-themes, 2026-12-13).
+// STORAGE DECISION: `suite-theme` is SHARED with the other suite tools
+// on this origin, whose parsers only know light / dark / system. A
+// preset name written there could silently break their theme handling,
+// so preset ids and font ids live ONLY in newtab-specific keys below
+// (the `newtab-v2:` prefix also puts them inside fullReset's scope).
+// When a preset is selected, `suite-theme` receives the preset's base
+// mode ('dark' — every built-in preset is a dark scheme), so the other
+// tools still follow into dark; the preset id itself never leaves
+// newtab. Precedence: a valid preset id wins over the legacy mode for
+// newtab's own surfaces (the preset palette governs the whole surface,
+// window interior included); with no preset, legacy light/dark/system
+// keep the ui3 behaviour (window interior stays dark).
+export const PRESET_KEY = 'newtab-v2:theme-preset';
+export const FONT_KEY = 'newtab-v2:font';
+
+export function getThemePreset(): string | null {
+  try { return localStorage.getItem(PRESET_KEY); } catch { return null; }
+}
+
+export function setThemePreset(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(PRESET_KEY, id);
+    else localStorage.removeItem(PRESET_KEY);
+  } catch { /* ignore */ }
+}
+
+/** Saved webfont id ('default' when unset / explicitly default). */
+export function getFontId(): string {
+  try { return localStorage.getItem(FONT_KEY) || 'default'; } catch { return 'default'; }
+}
+
+export function setFontId(id: string | null): void {
+  try {
+    if (id && id !== 'default') localStorage.setItem(FONT_KEY, id);
+    else localStorage.removeItem(FONT_KEY);
+  } catch { /* ignore */ }
+}
+
 export function getSettings(): DisplaySettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
