@@ -1,10 +1,22 @@
-/* terminal.css — newtab v2 terminal semantic layer.
-   Layered on top of the vendored suite.css primitives/base: this file only
-   re-points semantic tokens and adds dense terminal components.
+/* terminal.css — newtab v2's self-contained terminal stylesheet.
+   Independent of the suite design system (2026-12-13, newtab-v2-ui2):
+   the suite stylesheet belongs to the other admin tools; newtab is a terminal and
+   carries its own look, including the reset/base rules it needs.
    Dark-first palette, system ui-monospace stack only (no downloaded fonts),
    0–4px radius, 1px borders. */
 
+/* --- reset / base (formerly supplied by the vendored suite stylesheet) --- */
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+a { color: var(--term-accent-dim); }
+:focus-visible { outline: 2px solid var(--term-accent); outline-offset: 1px; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--term-border); padding: 4px 8px; text-align: left; }
+
 :root {
+  color-scheme: dark;
   --term-bg: #0b0f0c;
   --term-surface: #10160f;
   --term-surface-2: #151d15;
@@ -19,6 +31,7 @@
 }
 
 html[data-theme="light"] {
+  color-scheme: light;
   --term-bg: #f4f6f1;
   --term-surface: #ffffff;
   --term-surface-2: #edf1e9;
@@ -32,6 +45,7 @@ html[data-theme="light"] {
 
 @media (prefers-color-scheme: light) {
   html[data-theme="system"] {
+    color-scheme: light;
     --term-bg: #f4f6f1;
     --term-surface: #ffffff;
     --term-surface-2: #edf1e9;
@@ -45,6 +59,9 @@ html[data-theme="light"] {
 }
 
 body {
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.55;
   /* Backdrop behind the acrylic window: a quiet terminal-green gradient. */
   background:
     radial-gradient(900px 500px at 20% -10%, rgba(51, 255, 136, 0.10), transparent 60%),
@@ -56,7 +73,7 @@ body {
 
 /* Acrylic window frame: translucency + backdrop blur + border/highlight. */
 .shell {
-  max-width: 880px;
+  max-width: 1320px;
   margin: 18px auto;
   padding: 0 14px 14px;
   background: color-mix(in srgb, var(--term-surface) 78%, transparent);
@@ -83,13 +100,65 @@ body {
 }
 .term-title-right { margin-left: auto; color: var(--term-accent-dim); }
 
+/* Tiled dashboard grid (2026-12-13, newtab-v2-ui2): tmux = tiling, not
+   stacking. btop-style bordered boxes sit side-by-side in a grid; the
+   terminal is the primary pane — the largest area (2 columns x 2 rows)
+   in the centre — and the widget boxes are ambient displays around it.
+   Narrow widths collapse gracefully to a single column. */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "clock terminal terminal weather"
+    "links terminal terminal data"
+    "scripts scripts scripts scripts";
+  gap: 12px;
+  align-items: stretch;
+}
+.pane-clock { grid-area: clock; }
+.pane-weather { grid-area: weather; }
+.pane-links { grid-area: links; }
+.pane-data { grid-area: data; }
+.pane-scripts { grid-area: scripts; }
+.pane-terminal {
+  grid-area: terminal;
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+}
+.terminal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.terminal-body .term-log { flex: 1; overflow-y: auto; }
+.pane-clock .clock { font-size: 40px; }
+
+@media (max-width: 900px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "clock"
+      "terminal"
+      "weather"
+      "links"
+      "data"
+      "scripts";
+  }
+  .pane-terminal { min-height: 0; }
+}
+
 /* tmux-style panes: every widget is a display-only pane. */
 .pane {
   border: 1px solid var(--term-border);
   background: color-mix(in srgb, var(--term-surface) 88%, transparent);
   border-radius: 3px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
   overflow: hidden;
+  min-width: 0;
 }
 .pane-header {
   display: flex;
@@ -265,7 +334,7 @@ body {
 .link-name { display: block; font-size: 13px; font-weight: 600; }
 .link-desc { display: block; font-size: 11px; color: var(--term-muted); }
 
-.data-panel { margin-top: 18px; }
+.data-panel { margin-top: 0; }
 .data-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .merge-label { font-size: 12px; color: var(--term-muted); }
 .data-meta, .data-note { font-size: 12px; color: var(--term-muted); }

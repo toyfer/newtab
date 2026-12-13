@@ -10,7 +10,6 @@
 // (widgets/discover.ts, terminal/registry.ts): adding a file under
 // src/widgets/ or src/commands/ needs no edit here (§3.1).
 
-import './theme/suite.css';
 import './theme/terminal.css';
 
 import { WidgetRegistry } from './widgets/registry';
