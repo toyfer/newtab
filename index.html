@@ -20,56 +20,66 @@
 </script>
 </head>
 <body>
-  <div class="shell">
+  <div class="desktop" id="desktop">
+  <div class="window shell" id="app-window">
     <div class="term-titlebar" aria-hidden="true">
-      <span class="term-dot"></span><span class="term-dot"></span><span class="term-dot"></span>
-      <span class="term-title">newtab — dashboard</span>
+      <span class="term-title-left">&gt;_ New Tab</span>
+      <span class="term-title">Console — newtab</span>
       <span class="term-title-right">tmux 0:dashboard</span>
     </div>
 
-    <div class="dashboard-grid">
-    <section class="pane pane-clock" aria-label="時計">
-      <div class="pane-header" aria-hidden="true"><span class="pane-index">0</span><span class="pane-title">clock</span></div>
-      <div class="pane-body">
-        <div id="widget-clock" class="widget-slot"></div>
-      </div>
-    </section>
-
+    <div class="window-body">
     <section class="pane pane-terminal" aria-label="ターミナル">
-      <div class="pane-header" aria-hidden="true"><span class="pane-index">5</span><span class="pane-title">terminal</span></div>
       <div class="pane-body terminal-body">
-    <form class="search" id="terminal-form" action="https://www.google.com/search" method="get">
+        <div class="term-scroll">
+          <p class="hint" id="bang-hint"></p>
+          <div id="term-log" class="term-log" aria-live="polite"></div>
+          <div id="term-panels"></div>
+        </div>
+    <form class="search prompt-line" id="terminal-form" action="https://www.google.com/search" method="get">
       <span class="search-prompt" aria-hidden="true">$</span>
       <div class="term-input-wrap">
         <div class="term-ghost" id="term-ghost" aria-hidden="true"></div>
         <input type="text" id="term-input" name="q" placeholder="コマンド / 検索 / !bang（ / キーでフォーカス、help で一覧）"
           autocomplete="off" autofocus aria-label="ターミナル入力" />
       </div>
-      <button type="submit">run</button>
+      <span class="term-block-cursor" aria-hidden="true"></span>
+      <button type="submit" class="run-btn">run</button>
     </form>
-    <p class="hint" id="bang-hint"></p>
-
-    <div id="term-log" class="term-log" aria-live="polite"></div>
-    <div id="term-panels"></div>
       </div>
     </section>
 
-    <section class="pane pane-weather" aria-label="天気">
-      <div class="pane-header" aria-hidden="true"><span class="pane-index">1</span><span class="pane-title">weather</span></div>
+    <aside class="side-column" aria-label="情報ペイン">
+    <section class="pane side-pane pane-clock" aria-label="時計">
+      <div class="pane-header" aria-hidden="true"><span class="pane-title">┌ clock</span></div>
+      <div class="pane-body">
+        <div id="widget-clock" class="widget-slot"></div>
+      </div>
+    </section>
+
+    <section class="pane side-pane pane-weather" aria-label="天気">
+      <div class="pane-header" aria-hidden="true"><span class="pane-title">┌ weather</span></div>
       <div class="pane-body">
         <div id="widget-weather" class="widget-slot"></div>
       </div>
     </section>
+    </aside>
 
-    <section class="pane pane-links" aria-label="リンク">
-      <div class="pane-header" aria-hidden="true"><span class="pane-index">2</span><span class="pane-title">links</span></div>
+    <div class="overlay" id="view-overlay" hidden>
+      <div class="overlay-head">
+        <span class="overlay-title" id="overlay-title">links</span>
+        <button type="button" id="overlay-close" class="overlay-close">× close (Esc)</button>
+      </div>
+      <div class="overlay-body">
+    <section class="pane overlay-pane pane-links" id="view-links" aria-label="リンク" hidden>
+      <div class="pane-header" aria-hidden="true"><span class="pane-title">┌ links</span></div>
       <div class="pane-body">
         <main id="widget-links" class="widget-slot"></main>
       </div>
     </section>
 
-    <section class="pane data-panel pane-data" aria-label="データ管理">
-      <div class="pane-header" aria-hidden="true"><span class="pane-index">3</span><span class="pane-title">data — バックアップ / データ管理</span></div>
+    <section class="pane data-panel overlay-pane pane-data" id="view-data" aria-label="データ管理" hidden>
+      <div class="pane-header" aria-hidden="true"><span class="pane-title">┌ data — バックアップ / データ管理</span></div>
       <div class="pane-body">
         <div class="data-row">
           <button type="button" id="btn-export">export JSON</button>
@@ -91,8 +101,8 @@
       </div>
     </section>
 
-    <section class="pane data-panel pane-scripts" aria-label="ユーザーコマンド">
-      <div class="pane-header" aria-hidden="true"><span class="pane-index">4</span><span class="pane-title">scripts — ユーザー定義コマンド (QuickJS)</span></div>
+    <section class="pane data-panel overlay-pane pane-scripts" id="view-scripts" aria-label="ユーザーコマンド" hidden>
+      <div class="pane-header" aria-hidden="true"><span class="pane-title">┌ scripts — ユーザー定義コマンド (QuickJS)</span></div>
       <div class="pane-body">
         <div class="data-row">
           <input type="text" id="uc-name" placeholder="コマンド名 (例: tax)" aria-label="コマンド名" />
@@ -110,12 +120,20 @@
         <div id="uc-list" class="backup-list"></div>
       </div>
     </section>
-
+      </div>
     </div>
 
-    <footer class="tmux-statusbar" aria-hidden="true">
-      <span class="tmux-seg tmux-seg-accent">[newtab]</span><span class="tmux-seg">0:dashboard*</span><span class="tmux-seg">1:weather</span><span class="tmux-seg">2:links</span><span class="tmux-seg">3:data</span><span class="tmux-seg">4:scripts</span>
-      <span class="tmux-seg tmux-seg-right">help でコマンド一覧 — GitHub Pages / fully client-side</span>
+    </div>
+  </div>
+
+    <footer class="tmux-statusbar bottom-bar" id="bottom-bar">
+      <span class="bar-icons">
+        <button type="button" class="bar-icon is-on" data-view="links" title="links パネルを開く">&gt;_</button>
+        <button type="button" class="bar-icon" data-view="data" title="data パネルを開く">⚙</button>
+        <button type="button" class="bar-icon" data-view="scripts" title="scripts パネルを開く">{ }</button>
+      </span>
+      <span class="tmux-seg tmux-seg-accent">[newtab]</span><span class="tmux-seg">0:dashboard*</span><span class="tmux-seg">links / data はコマンドで開く</span>
+      <span class="tmux-seg tmux-seg-right bar-clock"><span id="bar-clock">--:--</span><br /><span id="bar-date"></span></span>
     </footer>
   </div>
   <script type="module" src="/src/main.ts"></script>

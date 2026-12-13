@@ -104,6 +104,66 @@ const output = new TerminalOutput(logEl, panelsEl);
 
 const openUrl = (url: string): void => { location.href = url; };
 
+// ---------- UI3: on-demand overlay (links / data / scripts) ----------
+// Composition revision (2026-12-13, newtab-v2-ui3): links, data
+// management and the scripts editor are no longer always-visible panes.
+// They live in ONE overlay inside the window, hidden until invoked by
+// the `links` / `data` / `scripts` commands, the bottom-bar icons, or
+// `ucmd edit`. Their DOM and all existing wiring below are reused
+// unchanged — only visibility is toggled here.
+type ViewName = 'links' | 'data' | 'scripts';
+const VIEW_TITLES: Record<ViewName, string> = {
+  links: 'links', data: 'data — バックアップ / データ管理', scripts: 'scripts — ユーザー定義コマンド',
+};
+
+function showView(view: ViewName): void {
+  const overlay = document.getElementById('view-overlay');
+  if (!overlay) return;
+  overlay.hidden = false;
+  for (const name of Object.keys(VIEW_TITLES) as ViewName[]) {
+    const section = document.getElementById(`view-${name}`);
+    if (section) section.hidden = name !== view;
+  }
+  const title = document.getElementById('overlay-title');
+  if (title) title.textContent = VIEW_TITLES[view];
+}
+
+function hideView(): void {
+  const overlay = document.getElementById('view-overlay');
+  if (overlay) overlay.hidden = true;
+  document.getElementById('term-input')?.focus();
+}
+
+document.getElementById('overlay-close')?.addEventListener('click', hideView);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const overlay = document.getElementById('view-overlay');
+  if (overlay && !overlay.hidden) hideView();
+});
+for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+  btn.addEventListener('click', () => {
+    const view = btn.dataset.view as ViewName | undefined;
+    if (!view) return;
+    const overlay = document.getElementById('view-overlay');
+    const section = document.getElementById(`view-${view}`);
+    if (overlay && !overlay.hidden && section && !section.hidden) hideView();
+    else showView(view);
+  });
+}
+
+// Bottom-bar clock/date (the bar spans the full viewport width; its
+// right side carries the time, mirroring the window's clock pane).
+function renderBarClock(): void {
+  const clockEl = document.getElementById('bar-clock');
+  const dateEl = document.getElementById('bar-date');
+  if (!clockEl) return;
+  const now = new Date();
+  clockEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  if (dateEl) dateEl.textContent = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
+}
+renderBarClock();
+window.setInterval(renderBarClock, 10000);
+
 function makeContext(): CommandContext {
   return {
     output,
@@ -117,6 +177,8 @@ function makeContext(): CommandContext {
     bangs: () => bangs,
     getTheme,
     setTheme: (t) => { setTheme(t); },
+    openView: (view) => { showView(view); },
+    closeView: () => { hideView(); },
   };
 }
 
@@ -269,6 +331,7 @@ const ucDescEl = document.getElementById('uc-desc') as HTMLInputElement | null;
 const ucCodeEl = document.getElementById('uc-code') as HTMLTextAreaElement | null;
 
 function openScriptEditor(name?: string): void {
+  showView('scripts');
   const pane = document.getElementById('uc-code');
   pane?.scrollIntoView({ block: 'nearest' });
   if (!name) { if (ucNameEl) ucNameEl.value = ''; if (ucDescEl) ucDescEl.value = ''; if (ucCodeEl) ucCodeEl.value = ''; ucNameEl?.focus(); return; }

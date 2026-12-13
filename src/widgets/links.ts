@@ -18,7 +18,7 @@ function renderEmpty(el: HTMLElement): void {
   msg.textContent = 'リンクはまだありません。';
   const guide = document.createElement('p');
   guide.className = 'links-empty-guide';
-  guide.textContent = '追加するには、下の data ペインから JSON バックアップを import してください（export した bookmarks が取り込まれます）。取り込んだリンクはここに表示され、ターミナルから open <名前> でも開けます。';
+  guide.textContent = '追加するには、ターミナルで data コマンドを開き、JSON バックアップを import してください（export した bookmarks が取り込まれます）。取り込んだリンクはここに表示され、ターミナルから open <名前> でも開けます。';
   section.append(msg, guide);
   el.replaceChildren(section);
 }

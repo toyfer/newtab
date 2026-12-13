@@ -55,6 +55,11 @@ export interface CommandContext {
   bangs(): Map<string, string>;
   getTheme(): string;
   setTheme(theme: 'light' | 'dark' | 'system'): void;
+  /** UI3: open an on-demand overlay view (links / data / scripts).
+      Optional so headless contexts (tests) need no DOM. */
+  openView?(view: 'links' | 'data' | 'scripts'): void;
+  /** UI3: close the on-demand overlay, if open. */
+  closeView?(): void;
 }
 
 export interface CommandDef {
