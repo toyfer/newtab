@@ -132,9 +132,139 @@ export async function fullReset(): Promise<void> {
     await db.commandSettings.clear();
     await db.backups.clear();
   });
+  await db.transaction('rw', db.history, db.files, async () => {
+    await db.history.clear();
+    await db.files.clear();
+  });
   try {
     for (const k of Object.keys(localStorage)) {
       if (k.startsWith('newtab-v2')) localStorage.removeItem(k);
     }
   } catch { /* ignore */ }
+}
+
+// ---------- ZIP full backup (P4, §3.5) ----------
+// One ZIP containing the JSON backup (as `backup.json`, extended with a
+// `files` manifest) plus the stored file bodies under `files/<index>`.
+// Index-based entry names avoid any path/encoding issues with arbitrary
+// file names; the manifest maps index → name/metadata. Import follows
+// the same fixed procedure as JSON: (1) parse + schema validation,
+// (2) auto-backup of current data BEFORE applying, (3) replace or merge
+// (user's choice), (4) apply in one transaction. A failed validation
+// changes nothing.
+
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import type { StoredFile } from './db';
+
+export interface ZipFileMeta {
+  entry: string;
+  name: string;
+  size: number;
+  type: string;
+  addedAt: string;
+  lastUsed: string;
+}
+
+export interface ZipManifest extends BackupFile {
+  files: ZipFileMeta[];
+}
+
+export async function exportZIP(): Promise<Blob> {
+  const backup = await collectBackup();
+  const stored = await db.files.toArray();
+  const files: ZipFileMeta[] = [];
+  const zippable: Zippable = {};
+  for (let i = 0; i < stored.length; i++) {
+    const f = stored[i];
+    const entry = `files/${i}`;
+    files.push({ entry, name: f.name, size: f.size, type: f.type, addedAt: f.addedAt, lastUsed: f.lastUsed });
+    zippable[entry] = new Uint8Array(await f.blob.arrayBuffer());
+  }
+  const manifest: ZipManifest = { ...backup, files };
+  zippable['backup.json'] = strToU8(JSON.stringify(manifest, null, 2));
+  const zipped = zipSync(zippable);
+  return new Blob([zipped as BlobPart], { type: 'application/zip' });
+}
+
+export interface ParsedZipBackup {
+  backup: BackupFile;
+  files: { meta: ZipFileMeta; bytes: Uint8Array }[];
+}
+
+/** Parse + fully validate a ZIP backup. Throws on any problem; the
+    caller must treat a throw as "change nothing". */
+export function parseZipBackup(bytes: Uint8Array): ParsedZipBackup {
+  let unzipped: Record<string, Uint8Array>;
+  try {
+    unzipped = unzipSync(bytes);
+  } catch {
+    throw new Error('ZIP として読み取れませんでした');
+  }
+  const manifestBytes = unzipped['backup.json'];
+  if (!manifestBytes) throw new Error('backup.json が ZIP 内にありません');
+  let manifestRaw: unknown;
+  try {
+    manifestRaw = JSON.parse(strFromU8(manifestBytes));
+  } catch {
+    throw new Error('backup.json が JSON として解析できません');
+  }
+  // Reuse the JSON schema validation for the shared part.
+  const backup = validateBackup(manifestRaw);
+  if (!isRecord(manifestRaw) || !Array.isArray(manifestRaw.files)) {
+    throw new Error('files マニフェストがありません');
+  }
+  const files: ParsedZipBackup['files'] = [];
+  const seenNames = new Set<string>();
+  for (const m of manifestRaw.files as unknown[]) {
+    if (!isRecord(m) || typeof m.entry !== 'string' || typeof m.name !== 'string'
+      || typeof m.size !== 'number' || typeof m.type !== 'string'
+      || typeof m.addedAt !== 'string' || typeof m.lastUsed !== 'string') {
+      throw new Error('files マニフェストの形状が不正です');
+    }
+    if (seenNames.has(m.name)) throw new Error(`ファイル名が重複しています: ${m.name}`);
+    seenNames.add(m.name);
+    const content = unzipped[m.entry];
+    if (!content) throw new Error(`ファイル実体が ZIP 内にありません: ${m.name} (${m.entry})`);
+    if (content.length !== m.size) {
+      throw new Error(`ファイルサイズがマニフェストと一致しません: ${m.name}`);
+    }
+    files.push({ meta: m as unknown as ZipFileMeta, bytes: content });
+  }
+  return { backup, files };
+}
+
+export async function importZIP(bytes: Uint8Array, mode: 'replace' | 'merge'): Promise<void> {
+  // (1) parse + schema validation — nothing has changed yet.
+  const parsed = parseZipBackup(bytes);
+
+  // (2) auto-backup current data into the backups table BEFORE applying.
+  const current = await collectBackup();
+  await db.backups.add({
+    createdAt: new Date().toISOString(),
+    reason: `pre-zip-import (${mode})`,
+    data: current,
+  });
+
+  // (3)+(4) user-chosen mode, applied in one transaction.
+  const storedFiles: StoredFile[] = parsed.files.map(({ meta, bytes }) => ({
+    name: meta.name,
+    size: meta.size,
+    type: meta.type,
+    addedAt: meta.addedAt,
+    lastUsed: meta.lastUsed,
+    blob: new Blob([bytes as BlobPart], { type: meta.type }),
+  }));
+  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.files, async () => {
+    if (mode === 'replace') {
+      await db.bookmarks.clear();
+      await db.widgetSettings.clear();
+      await db.commandSettings.clear();
+      await db.files.clear();
+    }
+    await db.bookmarks.bulkPut(parsed.backup.bookmarks);
+    await db.widgetSettings.bulkPut(parsed.backup.widgets);
+    await db.commandSettings.bulkPut(parsed.backup.commands);
+    if (storedFiles.length) await db.files.bulkPut(storedFiles);
+  });
+  applyLocalSettings(parsed.backup.settings);
 }

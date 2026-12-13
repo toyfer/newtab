@@ -1,15 +1,15 @@
 // xml.ts — XML syntax check via DOMParser (P3).
 import type { CommandDef } from '../terminal/types';
-import { dataFrom, err, MULTILINE_HINT } from './_toolbox';
+import { dataFromResolved, err, MULTILINE_HINT } from './_toolbox';
 
 const xml: CommandDef = {
   name: 'xml',
   description: 'XML の構文検査（DOMParser）',
   usage: `xml '<xml>' — ${MULTILINE_HINT}`,
-  run(_ctx, args) {
+  async run(_ctx, args) {
     try {
       if (!args.length) return err('xml', "usage: xml '<xml>'");
-      const input = dataFrom(args);
+      const input = await dataFromResolved(args);
       if (!input.trim()) return err('xml', '入力が空です');
       const doc = new DOMParser().parseFromString(input, 'text/xml');
       const perr = doc.querySelector('parsererror');

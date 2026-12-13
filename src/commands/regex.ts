@@ -1,13 +1,13 @@
 // regex.ts — test a pattern against text; show matches and count (P3).
 import type { CommandDef } from '../terminal/types';
-import { decodeEscapes, err, MULTILINE_HINT } from './_toolbox';
+import { decodeEscapes, err, fileTextIfFile, MULTILINE_HINT } from './_toolbox';
 
 const regexCmd: CommandDef = {
   name: 'regex',
   aliases: ['re'],
   description: '正規表現のテスト（マッチ一覧と件数）',
   usage: `regex '<pattern>' '<text>' [flags] | regex /<pattern>/<flags> '<text>' — ${MULTILINE_HINT}`,
-  run(_ctx, args) {
+  async run(_ctx, args) {
     try {
       if (args.length < 2) return err('regex', "usage: regex '<pattern>' '<text>' [flags]");
       let pattern = args[0];
@@ -24,7 +24,7 @@ const regexCmd: CommandDef = {
       try { re = new RegExp(pattern, flags); } catch (e) {
         return err('regex', `パターンが不正です: ${e instanceof Error ? e.message : pattern}`);
       }
-      const text = decodeEscapes(textArgs.join(' '));
+      const text = (textArgs.length === 1 ? await fileTextIfFile(textArgs[0]) : null) ?? decodeEscapes(textArgs.join(' '));
       const matches: string[] = [];
       let m: RegExpExecArray | null;
       let guard = 0;

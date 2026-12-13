@@ -1,6 +1,6 @@
 // json.ts — JSON format / validate / structural compare (P3).
 import type { CommandDef } from '../terminal/types';
-import { decodeEscapes, err, MULTILINE_HINT } from './_toolbox';
+import { decodeEscapes, err, fileTextIfFile, MULTILINE_HINT } from './_toolbox';
 
 /** Try raw text first (valid JSON escapes stay intact), then the
  *  \n-expanded form (multi-line paste mechanism). */
@@ -125,8 +125,8 @@ export function diffJson(a: unknown, b: unknown, path: string, out: string[]): v
 const json: CommandDef = {
   name: 'json',
   description: 'JSON の整形・検証・比較',
-  usage: `json [format] '<json>' | json validate '<json>' | json compare '<json1>' '<json2>' — ${MULTILINE_HINT}`,
-  run(_ctx, args) {
+  usage: `json [format] '<json>|<file>' | json validate '<json>|<file>' | json compare '<json1>|<file1>' '<json2>|<file2>' — 保存済みファイル名も可。${MULTILINE_HINT}`,
+  async run(_ctx, args) {
     let sub = 'format';
     let rest = args;
     if (args[0] && ['format', 'pretty', 'validate', 'check', 'compare', 'diff'].includes(args[0].toLowerCase())) {
@@ -136,13 +136,15 @@ const json: CommandDef = {
     if (sub === 'compare' || sub === 'diff') {
       if (rest.length < 2) return err('json', `usage: json compare '<json1>' '<json2>'（2つの引数が必要）`);
       let a: unknown, b: unknown;
-      try { a = parseJsonLoose(rest[0]); } catch (e) { return err('json', `1つ目: ${errorPosition(rest[0], e)}`); }
-      try { b = parseJsonLoose(rest[1]); } catch (e) { return err('json', `2つ目: ${errorPosition(rest[1], e)}`); }
+      const ra = (await fileTextIfFile(rest[0])) ?? rest[0];
+      const rb = (await fileTextIfFile(rest[1])) ?? rest[1];
+      try { a = parseJsonLoose(ra); } catch (e) { return err('json', `1つ目: ${errorPosition(ra, e)}`); }
+      try { b = parseJsonLoose(rb); } catch (e) { return err('json', `2つ目: ${errorPosition(rb, e)}`); }
       const out: string[] = [];
       diffJson(a, b, '$', out);
       return { panel: { title: `json compare — 差分 ${out.length} 件`, lines: out.length ? out : ['差分はありません（構造的に同一）'] } };
     }
-    const raw = rest.join(' ');
+    const raw = (rest.length === 1 ? await fileTextIfFile(rest[0]) : null) ?? rest.join(' ');
     let value: unknown;
     try { value = parseJsonLoose(raw); } catch (e) { return err('json', errorPosition(raw, e)); }
     if (sub === 'validate' || sub === 'check') return { text: 'json validate: 妥当な JSON です' };

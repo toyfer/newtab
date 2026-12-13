@@ -20,7 +20,8 @@ import {
   getTheme, setTheme, getLastExport, setLastExport, getSearchTemplate,
 } from './storage/settings';
 import { db, SEED_BANGS, seedIfEmpty, type BookmarkGroup } from './storage/db';
-import { exportJSON, importJSON, fullReset } from './storage/backup';
+import { exportJSON, importJSON, exportZIP, importZIP, fullReset } from './storage/backup';
+import { listAllFiles, loadBrowserFiles, fmtSize } from './workspace/files';
 import { CommandRegistry, discoverCommands } from './terminal/registry';
 import { Dispatcher } from './terminal/dispatch';
 import { TerminalOutput } from './terminal/output';
@@ -206,6 +207,34 @@ async function refreshDataMeta(): Promise<void> {
   meta.textContent = `最終 export: ${last ?? '未実施'} / ${usage}`;
 }
 
+/** P4: push workspace file names into completion candidates (§3.2:
+    candidates are rebuilt whenever data changes). */
+async function refreshFileData(): Promise<void> {
+  try {
+    const files = await listAllFiles();
+    commandRegistry.setData({ files: files.map((f) => f.name) });
+  } catch { /* workspace unavailable: completion simply has no files */ }
+}
+window.addEventListener('newtab:files-changed', () => { void refreshFileData(); });
+
+// Drag & drop: dropping files anywhere on the page loads them into the
+// persisted workspace (§3.4). Files never leave the browser.
+document.addEventListener('dragover', (e) => { e.preventDefault(); });
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const dropped = e.dataTransfer?.files;
+  if (!dropped || dropped.length === 0) return;
+  void (async () => {
+    try {
+      const saved = await loadBrowserFiles([...dropped]);
+      for (const m of saved) output.print(`load: 保存しました: ${m.name} (${fmtSize(m.size)})`);
+    } catch (err) {
+      output.print(`load: error: ${err instanceof Error ? err.message : '不明なエラー'}`);
+    }
+    await refreshFileData();
+  })();
+});
+
 async function initDbPhase(): Promise<void> {
   try {
     await seedIfEmpty();
@@ -217,6 +246,7 @@ async function initDbPhase(): Promise<void> {
     flatLinks = flattenLinks(groups);
     syncTerminalData();
   } catch { /* terminal keeps working on built-in bang defaults */ }
+  await refreshFileData();
   await refreshDataMeta();
 }
 void initDbPhase();
@@ -258,6 +288,48 @@ importFile?.addEventListener('change', () => {
       setStatus(`import 失敗: ${err instanceof Error ? err.message : '不明なエラー'}（データは変更されていません）`);
     } finally {
       importFile.value = '';
+    }
+  })();
+});
+
+// ZIP full backup (P4): settings/bookmarks/widget/command data plus the
+// stored file bodies, in one archive. Import follows the same fixed
+// procedure as JSON (validate → auto-backup → replace/merge → apply).
+document.getElementById('btn-export-zip')?.addEventListener('click', () => {
+  void (async () => {
+    try {
+      const blob = await exportZIP();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `newtab-full-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLastExport(new Date().toISOString());
+      await refreshDataMeta();
+      setStatus('ZIP export しました（ファイル含む完全バックアップ）');
+    } catch {
+      setStatus('ZIP export に失敗しました');
+    }
+  })();
+});
+
+const importZipFile = document.getElementById('import-zip-file') as HTMLInputElement | null;
+importZipFile?.addEventListener('change', () => {
+  void (async () => {
+    const file = importZipFile.files?.[0];
+    if (!file) return;
+    const merge = (document.getElementById('import-merge') as HTMLInputElement | null)?.checked;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await importZIP(bytes, merge ? 'merge' : 'replace');
+      if (linksSlot) await refreshLinks(linksSlot);
+      await initDbPhase();
+      setStatus(`ZIP import しました（${merge ? 'merge' : 'replace'}、適用前の自動バックアップ済み）`);
+    } catch (err) {
+      setStatus(`ZIP import 失敗: ${err instanceof Error ? err.message : '不明なエラー'}（データは変更されていません）`);
+    } finally {
+      importZipFile.value = '';
     }
   })();
 });

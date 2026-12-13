@@ -31,6 +31,38 @@ export function dataFrom(args: string[], start = 0): string {
   return decodeEscapes(args.slice(start).join(' '));
 }
 
+// --- P4: file-argument support (§3.4) ---
+// A data argument that is exactly the NAME of a workspace file
+// (persisted or temp) is read from the workspace instead of being used
+// as literal text:  csv check budget.csv
+// File content is used RAW (no \n escape expansion — real files already
+// contain real newlines). Anything that is not an existing file name
+// falls through to the pasted-text behaviour, unchanged.
+import { resolveFileText } from '../workspace/files';
+
+/** If `token` names a workspace file, return its raw text; else null. */
+export async function fileTextIfFile(token: string): Promise<string | null> {
+  if (!token || /\s/.test(token)) return null;
+  try { return await resolveFileText(token); } catch { return null; }
+}
+
+/** Like dataFrom, but a single-token file reference wins. */
+export async function dataFromResolved(args: string[], start = 0): Promise<string> {
+  const slice = args.slice(start);
+  if (slice.length === 1) {
+    const t = await fileTextIfFile(slice[0]);
+    if (t !== null) return t;
+  }
+  return dataFrom(args, start);
+}
+
+/** Resolve one token: file content if it names a file, else the token
+    with escapes expanded (the pasted-text behaviour). */
+export async function resolveToken(token: string): Promise<string> {
+  const t = await fileTextIfFile(token);
+  return t !== null ? t : decodeEscapes(token);
+}
+
 /** Contained error result — commands return this instead of throwing. */
 export function err(cmd: string, msg: string): { text: string } {
   return { text: `${cmd}: error: ${msg}` };

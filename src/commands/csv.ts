@@ -1,6 +1,6 @@
 // csv.ts — CSV structure inspection, aggregation, duplicate detection (P3).
 import type { CommandDef } from '../terminal/types';
-import { dataFrom, err, MULTILINE_HINT } from './_toolbox';
+import { dataFromResolved, err, MULTILINE_HINT } from './_toolbox';
 
 /** Minimal RFC-4180-ish CSV parser: quotes, escaped quotes, CRLF. */
 export function parseCsv(input: string): string[][] {
@@ -46,15 +46,15 @@ const SUBS = ['check', 'count', 'sum', 'avg', 'dup'];
 const csv: CommandDef = {
   name: 'csv',
   description: 'CSV の構造検査・集計・重複検出',
-  usage: `csv [check] '<data>' | csv count '<data>' | csv sum|avg <列名|番号> '<data>' | csv dup [列名|番号] '<data>' — ${MULTILINE_HINT}`,
-  run(_ctx, args) {
+  usage: `csv [check] '<data>|<file>' | csv count '<data>|<file>' | csv sum|avg <列名|番号> '<data>|<file>' | csv dup [列名|番号] '<data>|<file>' — データの代わりに保存済みファイル名も可（例: csv check budget.csv）。${MULTILINE_HINT}`,
+  async run(_ctx, args) {
     try {
       let sub = 'check';
       let rest = args;
       if (args[0] && SUBS.includes(args[0].toLowerCase())) { sub = args[0].toLowerCase(); rest = args.slice(1); }
       if (sub === 'sum' || sub === 'avg') {
         if (rest.length < 2) return err('csv', `usage: csv ${sub} <列名|番号> '<data>'`);
-        const rows = parseCsv(dataFrom(rest, 1));
+        const rows = parseCsv(await dataFromResolved(rest, 1));
         if (!rows.length) return err('csv', 'データが空です');
         const idx = colIndex(rows[0], rest[0]);
         const nums: number[] = [];
@@ -69,7 +69,7 @@ const csv: CommandDef = {
         return { text: `csv ${sub} ${rest[0]}: ${val}（数値 ${nums.length} 件${skipped ? `、非数値 ${skipped} 件を除外` : ''}）` };
       }
       const dupColRef = sub === 'dup' && rest.length >= 2 ? rest[0] : null;
-      const rows = parseCsv(dataFrom(rest, dupColRef ? 1 : 0));
+      const rows = parseCsv(await dataFromResolved(rest, dupColRef ? 1 : 0));
       if (!rows.length) return err('csv', 'データが空です');
       const header = rows[0];
       const body = rows.slice(1);

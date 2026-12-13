@@ -44,15 +44,26 @@ export interface HistoryRecord {
   createdAt: string;
 }
 
+/** P4: a workspace file stored as a Blob plus metadata (§3.4). */
+export interface StoredFile {
+  name: string; // primary key — commands refer to files BY NAME (§3.4)
+  size: number;
+  type: string; // MIME type
+  addedAt: string;
+  lastUsed: string;
+  blob: Blob;
+}
+
 export class NewtabDB extends Dexie {
   bookmarks!: Table<BookmarkGroup, string>;
   widgetSettings!: Table<WidgetSetting, string>;
   commandSettings!: Table<CommandSetting, string>;
   backups!: Table<BackupRecord, number>;
   history!: Table<HistoryRecord, number>;
+  files!: Table<StoredFile, string>;
 
-  constructor() {
-    super('newtab-v2');
+  constructor(name = 'newtab-v2') {
+    super(name);
     this.version(1).stores({
       bookmarks: 'id, order',
       widgetSettings: 'id',
@@ -64,6 +75,12 @@ export class NewtabDB extends Dexie {
     // version upgrade (no upgrade function needed for an additive table).
     this.version(2).stores({
       history: '++id, createdAt',
+    });
+    // P4: files table added in version(3) (§3.5 plan). Additive only —
+    // v1/v2 tables are inherited unchanged and existing data is
+    // preserved by Dexie's version upgrade (no upgrade fn needed).
+    this.version(3).stores({
+      files: 'name, addedAt',
     });
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DexieHistoryStore, HISTORY_MAX } from '../src/terminal/history';
 import { db, seedIfEmpty } from '../src/storage/db';
 
-describe('Dexie history (schema v2)', () => {
+describe('Dexie history (schema v2; DB is now v3 after P4)', () => {
   it('persists across store instances (reload) and keeps v1 data intact', async () => {
     await seedIfEmpty(); // bangs seeded; links are NOT seeded (2026-12-13)
     const s1 = new DexieHistoryStore();
@@ -15,10 +15,10 @@ describe('Dexie history (schema v2)', () => {
     expect(await s2.list()).toEqual(['theme dark', 'help']);
     expect(await s2.chronological()).toEqual(['help', 'theme dark']);
 
-    // v1 data untouched by the v2 upgrade; no seeded links (2026-12-13)
+    // v1 data untouched by the v2/v3 upgrades; no seeded links (2026-12-13)
     expect(await db.bookmarks.count()).toBe(0);
     expect(await db.commandSettings.count()).toBe(8);
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3); // v3 = P4 files table (additive; v1/v2 data preserved)
   });
 
   it('enforces the cap (500 by default; small cap honoured)', async () => {

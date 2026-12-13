@@ -2,7 +2,7 @@
 // A compact pure-TS SHA-256 is kept as a fallback for environments
 // without crypto.subtle (e.g. jsdom tests / non-secure contexts).
 import type { CommandDef } from '../terminal/types';
-import { dataFrom, err } from './_toolbox';
+import { dataFromResolved, err } from './_toolbox';
 
 const K = [
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -68,7 +68,7 @@ const hash: CommandDef = {
       if (args[0] && ALGOS[args[0].toLowerCase()]) { algo = ALGOS[args[0].toLowerCase()]; rest = args.slice(1); }
       else if (args[0] && /^sha/i.test(args[0])) return err('hash', `未知のアルゴリズムです: ${args[0]}（sha1/sha256/sha384/sha512）`);
       if (!rest.length) return err('hash', "usage: hash [algo] '<text>'");
-      const bytes = new TextEncoder().encode(dataFrom(rest));
+      const bytes = new TextEncoder().encode(await dataFromResolved(rest));
       let hex: string;
       if (globalThis.crypto?.subtle) {
         const buf = await crypto.subtle.digest(algo, bytes as BufferSource);

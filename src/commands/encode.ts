@@ -1,6 +1,6 @@
 // encode.ts — Base64 (UTF-8 safe) and URL encode/decode (P3).
 import type { CommandDef } from '../terminal/types';
-import { dataFrom, err } from './_toolbox';
+import { dataFromResolved, err } from './_toolbox';
 
 export function b64EncodeUtf8(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -23,7 +23,7 @@ const encode: CommandDef = {
   aliases: ['decode'],
   description: 'Base64 / URL エンコード・デコード（UTF-8 対応）',
   usage: "encode [b64] '<text>' | encode b64decode '<base64>' | encode url '<text>' | encode urldecode '<text>'",
-  run(_ctx, args) {
+  async run(_ctx, args) {
     try {
       let mode = 'b64';
       let rest = args;
@@ -32,7 +32,7 @@ const encode: CommandDef = {
         mode = first; rest = args.slice(1);
       }
       if (!rest.length) return err('encode', "usage: encode [b64|b64decode|url|urldecode] '<text>'");
-      const input = dataFrom(rest);
+      const input = await dataFromResolved(rest);
       if (mode === 'b64' || mode === 'base64') return { text: b64EncodeUtf8(input) };
       if (mode === 'b64decode' || mode === 'b64dec') return { text: b64DecodeUtf8(input) };
       if (mode === 'url') return { text: encodeURIComponent(input) };

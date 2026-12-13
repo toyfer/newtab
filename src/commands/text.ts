@@ -1,6 +1,6 @@
 // text.ts — character/line/word counts and duplicate-line detection (P3).
 import type { CommandDef } from '../terminal/types';
-import { dataFrom, err, MULTILINE_HINT } from './_toolbox';
+import { dataFromResolved, err, MULTILINE_HINT } from './_toolbox';
 
 export function textStats(input: string): { chars: number; charsNoSpace: number; lines: number; words: number } {
   return {
@@ -15,11 +15,11 @@ const text: CommandDef = {
   name: 'text',
   description: '文字数・行数・単語数の計数、重複行検出',
   usage: `text '<text>' | text dup '<text>' — ${MULTILINE_HINT}`,
-  run(_ctx, args) {
+  async run(_ctx, args) {
     try {
       if (!args.length) return err('text', "usage: text [dup] '<text>'");
       if (args[0].toLowerCase() === 'dup') {
-        const input = dataFrom(args, 1);
+        const input = await dataFromResolved(args, 1);
         const seen = new Map<string, number>();
         for (const line of input.split('\n')) seen.set(line, (seen.get(line) ?? 0) + 1);
         const dups = [...seen.entries()].filter(([, c]) => c > 1);
@@ -30,7 +30,7 @@ const text: CommandDef = {
           },
         };
       }
-      const input = dataFrom(args);
+      const input = await dataFromResolved(args);
       const s = textStats(input);
       return {
         panel: {
