@@ -38,11 +38,18 @@ export interface BackupRecord {
   data: unknown;
 }
 
+export interface HistoryRecord {
+  id?: number;
+  text: string;
+  createdAt: string;
+}
+
 export class NewtabDB extends Dexie {
   bookmarks!: Table<BookmarkGroup, string>;
   widgetSettings!: Table<WidgetSetting, string>;
   commandSettings!: Table<CommandSetting, string>;
   backups!: Table<BackupRecord, number>;
+  history!: Table<HistoryRecord, number>;
 
   constructor() {
     super('newtab-v2');
@@ -51,6 +58,12 @@ export class NewtabDB extends Dexie {
       widgetSettings: 'id',
       commandSettings: 'key',
       backups: '++id, createdAt',
+    });
+    // P2: history table added in version(2) (§3.5 plan). The v1 tables
+    // are inherited unchanged; existing v1 data is preserved by Dexie's
+    // version upgrade (no upgrade function needed for an additive table).
+    this.version(2).stores({
+      history: '++id, createdAt',
     });
   }
 }

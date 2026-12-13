@@ -114,3 +114,5 @@ export const weatherWidget: Widget = {
     }
   },
 };
+
+export default weatherWidget;

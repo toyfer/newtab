@@ -44,3 +44,5 @@ export const clockWidget: Widget = {
     void timeout; void interval;
   },
 };
+
+export default clockWidget;

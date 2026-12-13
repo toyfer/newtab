@@ -237,3 +237,19 @@ body {
   text-align: center;
   margin-top: 20px;
 }
+
+/* Terminal (P2): ghost completion, log, panels */
+.term-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.term-input-wrap input { flex: 1; position: relative; z-index: 1; }
+.term-ghost {
+  position: absolute; inset: 0; display: flex; align-items: center;
+  font-family: var(--term-font); font-size: 15px; white-space: pre;
+  overflow: hidden; pointer-events: none; z-index: 0;
+}
+.ghost-typed { color: transparent; }
+.ghost-rest { color: var(--term-muted); opacity: 0.55; }
+.term-log { font-family: var(--term-font); font-size: 13px; margin: 4px 2px 10px; }
+.term-echo { color: var(--term-text); margin: 4px 0 2px; }
+.term-echo-prompt { color: var(--term-accent); font-weight: 700; }
+.term-line { color: var(--term-muted); white-space: pre-wrap; word-break: break-word; }
+.term-panel-line { font-size: 13px; margin: 2px 0; white-space: pre-wrap; }

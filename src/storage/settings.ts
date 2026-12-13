@@ -58,6 +58,22 @@ export function setLayout(l: Layout): void {
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(l)); } catch { /* ignore */ }
 }
 
+const SEARCH_TEMPLATE_KEY = 'newtab-v2:search-template';
+export const DEFAULT_SEARCH_TEMPLATE = 'https://www.google.com/search?q={q}';
+
+/** Default search engine template for fallback chain stage 5 (§3.2). */
+export function getSearchTemplate(): string {
+  try {
+    return localStorage.getItem(SEARCH_TEMPLATE_KEY) || DEFAULT_SEARCH_TEMPLATE;
+  } catch {
+    return DEFAULT_SEARCH_TEMPLATE;
+  }
+}
+
+export function setSearchTemplate(template: string): void {
+  try { localStorage.setItem(SEARCH_TEMPLATE_KEY, template); } catch { /* ignore */ }
+}
+
 export function getLastExport(): string | null {
   try { return localStorage.getItem(LAST_EXPORT_KEY); } catch { return null; }
 }

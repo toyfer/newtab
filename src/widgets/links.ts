@@ -68,3 +68,5 @@ export async function refreshLinks(el: HTMLElement): Promise<void> {
     renderGroups(el, groups);
   } catch { /* fail-silent */ }
 }
+
+export default linksWidget;

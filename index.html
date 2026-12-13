@@ -36,13 +36,19 @@
       </div>
     </header>
 
-    <form class="search" id="search-form" action="https://www.google.com/search" method="get">
+    <form class="search" id="terminal-form" action="https://www.google.com/search" method="get">
       <span class="search-prompt" aria-hidden="true">$</span>
-      <input type="text" id="search-input" name="q" placeholder="検索 / !bang（ / キーでフォーカス）"
-        autocomplete="off" autofocus aria-label="検索" />
+      <div class="term-input-wrap">
+        <div class="term-ghost" id="term-ghost" aria-hidden="true"></div>
+        <input type="text" id="term-input" name="q" placeholder="コマンド / 検索 / !bang（ / キーでフォーカス、help で一覧）"
+          autocomplete="off" autofocus aria-label="ターミナル入力" />
+      </div>
       <button type="submit">run</button>
     </form>
     <p class="hint" id="bang-hint"></p>
+
+    <div id="term-log" class="term-log" aria-live="polite"></div>
+    <div id="term-panels"></div>
 
     <div id="widget-weather" class="widget-slot"></div>
 
