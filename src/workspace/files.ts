@@ -100,6 +100,36 @@ export async function totalStoredBytes(excludeName?: string): Promise<number> {
   return all.reduce((s, f) => s + (f.name === excludeName ? 0 : f.size), 0);
 }
 
+/** Capacity validation for a bulk import (ZIP), run during the import's
+    VALIDATION phase — before any mutation or auto-backup. Same limits
+    and same error style as saveFile's guards. Per-file: every incoming
+    file must fit the per-file limit. Total: the RESULTING workspace
+    total must fit — for 'replace' that is just the incoming sum; for
+    'merge' it is the union by name (an incoming file overwrites a
+    stored file of the same name, so the stored size is replaced, not
+    added). Throws an explicit error on violation; callers must treat a
+    throw as "change nothing". */
+export async function checkImportCapacity(
+  incoming: { name: string; size: number }[],
+  mode: 'replace' | 'merge',
+): Promise<void> {
+  const limits = getFileLimits();
+  for (const f of incoming) checkPerFile(f.size, limits);
+  let total: number;
+  if (mode === 'replace') {
+    total = incoming.reduce((s, f) => s + f.size, 0);
+  } else {
+    const incomingNames = new Set(incoming.map((f) => f.name));
+    const kept = (await db.files.toArray())
+      .filter((f) => !incomingNames.has(f.name))
+      .reduce((s, f) => s + f.size, 0);
+    total = kept + incoming.reduce((s, f) => s + f.size, 0);
+  }
+  if (total > limits.maxTotalBytes) {
+    throw new Error(`ワークスペース容量超過: 合計 ${fmtSize(total)}（上限 ${fmtSize(limits.maxTotalBytes)}）。不要なファイルを rm で削除してください`);
+  }
+}
+
 /** Save (or overwrite) a file in the persisted workspace, with guards. */
 export async function saveFile(name: string, blob: Blob): Promise<FileMeta> {
   const limits = getFileLimits();

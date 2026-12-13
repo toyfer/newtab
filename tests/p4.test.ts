@@ -12,7 +12,7 @@ import Dexie from 'dexie';
 import { zipSync, strToU8 } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, NewtabDB } from '../src/storage/db';
-import { collectBackup, exportZIP, importJSON, importZIP, parseZipBackup } from '../src/storage/backup';
+import { collectBackup, exportZIP, importJSON, importZIP, parseZipBackup, restoreBackup } from '../src/storage/backup';
 import {
   clearTempFiles, getFileLimits, listAllFiles, loadBlob, removeFile,
   resolveFileText, saveFile, setFileLimits, setTempFile,
@@ -261,6 +261,92 @@ describe('ZIP full backup (§3.5 fixed procedure)', () => {
     expect(await resolveFileText('keep.txt')).toBe('precious');
     expect(await db.bookmarks.count()).toBe(1);
     expect(await db.backups.count()).toBe(backupsBefore);
+  });
+
+  it('restore after replace import returns file bodies intact (review B)', async () => {
+    // Incoming ZIP state: only incoming.txt.
+    await saveFile('incoming.txt', blobOf('incoming-body'));
+    const zipBytes = new Uint8Array(await (await exportZIP()).arrayBuffer());
+    await db.files.clear();
+
+    // Pre-import state: doomed.txt, which the replace import will delete.
+    const content = 'name,age\nDoomed,99\n';
+    await saveFile('doomed.txt', blobOf(content));
+    const before = sha256Hex(new TextEncoder().encode(content));
+
+    await importZIP(zipBytes, 'replace');
+    expect(await resolveFileText('doomed.txt')).toBeNull();
+    expect(await resolveFileText('incoming.txt')).toBe('incoming-body');
+
+    // The auto-backup taken by that import must restore the deleted
+    // file's BODY, not just its metadata/settings side.
+    const records = await db.backups.toArray();
+    expect(records.length).toBeGreaterThan(0);
+    await restoreBackup(records[records.length - 1]);
+    const restored = await resolveFileText('doomed.txt');
+    expect(restored).toBe(content);
+    expect(sha256Hex(new TextEncoder().encode(restored!))).toBe(before);
+    expect(await resolveFileText('incoming.txt')).toBeNull();
+  });
+
+  it('oversized ZIP import (per-file) is rejected with state unchanged (review C)', async () => {
+    await saveFile('keep.txt', blobOf('precious'));
+    await saveFile('big.txt', blobOf('x'.repeat(100)));
+    const zipBytes = new Uint8Array(await (await exportZIP()).arrayBuffer());
+    await db.files.delete('big.txt');
+    const backupsBefore = await db.backups.count();
+
+    setFileLimits({ maxFileBytes: 50, maxTotalBytes: 50 * 1024 * 1024 });
+    await expect(importZIP(zipBytes, 'replace')).rejects.toThrow(/大きすぎます/);
+
+    expect(await resolveFileText('keep.txt')).toBe('precious');
+    expect(await db.files.count()).toBe(1);
+    expect(await db.backups.count()).toBe(backupsBefore);
+  });
+
+  it('oversized ZIP import (total, replace) is rejected with state unchanged (review C)', async () => {
+    await saveFile('keep.txt', blobOf('precious'));
+    await saveFile('a.txt', blobOf('a'.repeat(60)));
+    await saveFile('b.txt', blobOf('b'.repeat(60)));
+    const zipBytes = new Uint8Array(await (await exportZIP()).arrayBuffer());
+    await db.files.delete('a.txt');
+    await db.files.delete('b.txt');
+    const backupsBefore = await db.backups.count();
+
+    setFileLimits({ maxFileBytes: 1000, maxTotalBytes: 100 });
+    await expect(importZIP(zipBytes, 'replace')).rejects.toThrow(/容量超過/);
+
+    expect(await resolveFileText('keep.txt')).toBe('precious');
+    expect(await db.files.count()).toBe(1);
+    expect(await db.backups.count()).toBe(backupsBefore);
+  });
+
+  it('oversized ZIP import (total, merge counts the resulting union) is rejected (review C)', async () => {
+    await saveFile('inc.txt', blobOf('i'.repeat(60)));
+    const zipBytes = new Uint8Array(await (await exportZIP()).arrayBuffer());
+    await db.files.clear();
+    await saveFile('local.txt', blobOf('l'.repeat(60)));
+    const backupsBefore = await db.backups.count();
+
+    // Neither side alone exceeds 100 B, but the merged result (120 B) does.
+    setFileLimits({ maxFileBytes: 1000, maxTotalBytes: 100 });
+    await expect(importZIP(zipBytes, 'merge')).rejects.toThrow(/容量超過/);
+    expect(await resolveFileText('local.txt')).toBe('l'.repeat(60));
+    expect(await db.files.count()).toBe(1);
+    expect(await db.backups.count()).toBe(backupsBefore);
+
+    // Overwriting the same name in merge replaces (not adds) its size:
+    // a 60 B incoming file over a stored 60 B file of the same name fits
+    // the 100 B total limit (union = 60 B, not 120 B).
+    setFileLimits({ maxFileBytes: 1000, maxTotalBytes: 50 * 1024 * 1024 });
+    await db.files.clear();
+    await saveFile('same.txt', blobOf('s'.repeat(60)));
+    const zip2 = new Uint8Array(await (await exportZIP()).arrayBuffer());
+    await db.files.clear();
+    await saveFile('same.txt', blobOf('o'.repeat(60)));
+    setFileLimits({ maxFileBytes: 1000, maxTotalBytes: 100 });
+    await importZIP(zip2, 'merge');
+    expect(await resolveFileText('same.txt')).toBe('s'.repeat(60));
   });
 
   it('P1 JSON backup still works alongside ZIP', async () => {

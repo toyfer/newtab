@@ -154,7 +154,8 @@ export async function fullReset(): Promise<void> {
 // changes nothing.
 
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
-import type { StoredFile } from './db';
+import type { BackupRecord, StoredFile } from './db';
+import { checkImportCapacity } from '../workspace/files';
 
 export interface ZipFileMeta {
   entry: string;
@@ -233,12 +234,77 @@ export function parseZipBackup(bytes: Uint8Array): ParsedZipBackup {
   return { backup, files };
 }
 
+/** A full snapshot of current data INCLUDING stored file bodies
+    (Blobs), used for the ZIP import auto-backup so that files removed
+    or overwritten by the import can actually be restored from the
+    backups slot (§3.5: 退避は「復元可能にする」). Plain collectBackup()
+    carries settings/bookmarks/widgets/commands only — no file bodies. */
+export interface FullBackupSnapshot {
+  backup: BackupFile;
+  files: StoredFile[];
+}
+
+export async function collectFullBackup(): Promise<FullBackupSnapshot> {
+  const backup = await collectBackup();
+  const files = await db.files.toArray();
+  return { backup, files };
+}
+
+function isFullSnapshot(v: unknown): v is FullBackupSnapshot {
+  return isRecord(v) && isRecord(v.backup) && Array.isArray(v.files);
+}
+
+/** Restore a backups-slot record, replacing current data with the
+    snapshot it captured. Records holding a full snapshot (ZIP import
+    auto-backups) restore the stored files as well — bodies included;
+    records holding a plain BackupFile (JSON import auto-backups)
+    restore only the settings-side data and leave files untouched
+    (that is all those backups ever captured). */
+export async function restoreBackup(record: BackupRecord): Promise<void> {
+  const snapshot = isFullSnapshot(record.data) ? record.data : null;
+  const backup = validateBackup(snapshot ? snapshot.backup : record.data);
+  let files: StoredFile[] | null = null;
+  if (snapshot) {
+    files = snapshot.files.map((f) => {
+      if (!isRecord(f) || typeof f.name !== 'string' || typeof f.size !== 'number'
+        || typeof f.type !== 'string' || typeof f.addedAt !== 'string'
+        || typeof f.lastUsed !== 'string' || !(f.blob instanceof Blob)) {
+        throw new Error('バックアップ内のファイル形状が不正です');
+      }
+      return f as unknown as StoredFile;
+    });
+  }
+  await db.transaction('rw', db.bookmarks, db.widgetSettings, db.commandSettings, db.files, async () => {
+    await db.bookmarks.clear();
+    await db.widgetSettings.clear();
+    await db.commandSettings.clear();
+    await db.bookmarks.bulkPut(backup.bookmarks);
+    await db.widgetSettings.bulkPut(backup.widgets);
+    await db.commandSettings.bulkPut(backup.commands);
+    if (files) {
+      await db.files.clear();
+      if (files.length) await db.files.bulkPut(files);
+    }
+  });
+  applyLocalSettings(backup.settings);
+}
+
 export async function importZIP(bytes: Uint8Array, mode: 'replace' | 'merge'): Promise<void> {
   // (1) parse + schema validation — nothing has changed yet.
   const parsed = parseZipBackup(bytes);
+  // (1b) capacity guard, also in the validation phase: an over-limit
+  // import fails explicitly BEFORE the auto-backup, so state (including
+  // the backups table) is completely unchanged.
+  await checkImportCapacity(
+    parsed.files.map((f) => ({ name: f.meta.name, size: f.meta.size })),
+    mode,
+  );
 
   // (2) auto-backup current data into the backups table BEFORE applying.
-  const current = await collectBackup();
+  // The snapshot includes stored file BODIES (collectFullBackup), so a
+  // replace import's deleted files — and a merge import's overwritten
+  // ones — can be restored from this slot via restoreBackup().
+  const current = await collectFullBackup();
   await db.backups.add({
     createdAt: new Date().toISOString(),
     reason: `pre-zip-import (${mode})`,
