@@ -4,52 +4,66 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="light dark" />
-<title>新しいタブ</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%231a56db'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EN%3C/text%3E%3C/svg%3E" />
+<title>新しいタブ — newtab v2</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230b0f0c'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='%2333ff88' font-family='monospace' font-weight='bold'%3E%3E_%3C/text%3E%3C/svg%3E" />
 <script>
-  // テーマの初期適用（描画前に実行してチラつきを防ぐ。abr-address-normalizer と同じ方式）
+  // Theme pre-render application: shared suite key `suite-theme`
+  // (light / dark / system), applied before first paint to avoid flicker.
   (function () {
     try {
-      var t = localStorage.getItem('newtab-theme');
-      if (['light', 'dark', 'system'].includes(t)) {
+      var t = localStorage.getItem('suite-theme');
+      if (t === 'light' || t === 'dark' || t === 'system') {
         document.documentElement.setAttribute('data-theme', t);
       }
-    } catch (e) { /* localStorage が使えない環境では system のまま */ }
+    } catch (e) { /* localStorage unavailable: keep system default */ }
   })();
 </script>
-<link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <p class="greeting" id="greeting">こんにちは</p>
-      <p class="clock" id="clock">--:--</p>
-      <p class="date" id="date">----年--月--日</p>
-    </div>
-    <div class="theme-toggle" role="group" aria-label="表示テーマ">
-      <button type="button" data-theme-set="light" title="ライト">ライト</button>
-      <button type="button" data-theme-set="dark" title="ダーク">ダーク</button>
-      <button type="button" data-theme-set="system" title="OS の設定に合わせる">自動</button>
-    </div>
-  </header>
+  <div class="shell">
+    <header class="term-header">
+      <div class="term-titlebar" aria-hidden="true">
+        <span class="term-dot"></span><span class="term-dot"></span><span class="term-dot"></span>
+        <span class="term-title">newtab — dashboard</span>
+      </div>
+      <div class="term-head-row">
+        <div id="widget-clock" class="widget-slot"></div>
+        <div class="theme-toggle" role="group" aria-label="表示テーマ">
+          <button type="button" data-theme-set="light">light</button>
+          <button type="button" data-theme-set="dark">dark</button>
+          <button type="button" data-theme-set="system">system</button>
+        </div>
+      </div>
+    </header>
 
-  <form class="search" id="search-form" action="https://www.google.com/search" method="get">
-    <input type="text" id="search-input" name="q" placeholder="Google で検索（ / キーでフォーカス）"
-      autocomplete="off" autofocus aria-label="検索" />
-    <button type="submit">検索</button>
-  </form>
-  <p class="hint" id="bang-hint"></p>
+    <form class="search" id="search-form" action="https://www.google.com/search" method="get">
+      <span class="search-prompt" aria-hidden="true">$</span>
+      <input type="text" id="search-input" name="q" placeholder="検索 / !bang（ / キーでフォーカス）"
+        autocomplete="off" autofocus aria-label="検索" />
+      <button type="submit">run</button>
+    </form>
+    <p class="hint" id="bang-hint"></p>
 
-  <main id="groups"></main>
-  <noscript><p class="hint">リンク一覧の表示には JavaScript が必要です。</p></noscript>
+    <div id="widget-weather" class="widget-slot"></div>
 
-  <!-- 遅延情報ゾーン: 初回描画後に app.js が中身を入れる。失敗時は空のまま -->
-  <div id="info-zone"></div>
+    <main id="widget-links" class="widget-slot"></main>
 
-  <footer>
-    <p>toyfer のスタートページ — リンクの編集は <code>app.js</code> の CONFIG を書き換えるだけです。</p>
-  </footer>
+    <section class="panel data-panel" aria-label="データ管理">
+      <h2 class="panel-title">data — バックアップ / データ管理</h2>
+      <div class="data-row">
+        <button type="button" id="btn-export">export JSON</button>
+        <label class="file-label" for="import-file">import JSON</label>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
+        <label class="merge-label"><input type="checkbox" id="import-merge" /> merge（チェックなし = replace）</label>
+        <button type="button" id="btn-reset" class="danger">full reset</button>
+      </div>
+      <p class="data-meta" id="data-meta">…</p>
+      <p class="data-note">データはこのブラウザ内（IndexedDB / localStorage）にのみ保存されます。ブラウザのサイトデータを削除すると消えるため、定期的な export をおすすめします。</p>
+      <p class="data-status" id="data-status" role="status"></p>
+    </section>
 
-  <script src="app.js"></script>
+    <footer class="term-footer">newtab v2 — GitHub Pages / fully client-side</footer>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

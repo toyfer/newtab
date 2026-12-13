@@ -1,0 +1,239 @@
+/* terminal.css — newtab v2 terminal semantic layer.
+   Layered on top of the vendored suite.css primitives/base: this file only
+   re-points semantic tokens and adds dense terminal components.
+   Dark-first palette, system ui-monospace stack only (no downloaded fonts),
+   0–4px radius, 1px borders. */
+
+:root {
+  --term-bg: #0b0f0c;
+  --term-surface: #10160f;
+  --term-surface-2: #151d15;
+  --term-border: #2a3a2c;
+  --term-text: #d7e0d2;
+  --term-muted: #8fa38b;
+  --term-accent: #33ff88;
+  --term-accent-dim: #1d9e57;
+  --term-danger: #ff6b5e;
+  --term-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
+
+html[data-theme="light"] {
+  --term-bg: #f4f6f1;
+  --term-surface: #ffffff;
+  --term-surface-2: #edf1e9;
+  --term-border: #c3cec0;
+  --term-text: #1c261c;
+  --term-muted: #5c6e5a;
+  --term-accent: #0a7a3d;
+  --term-accent-dim: #0a7a3d;
+  --term-danger: #c22f24;
+}
+
+@media (prefers-color-scheme: light) {
+  html[data-theme="system"] {
+    --term-bg: #f4f6f1;
+    --term-surface: #ffffff;
+    --term-surface-2: #edf1e9;
+    --term-border: #c3cec0;
+    --term-text: #1c261c;
+    --term-muted: #5c6e5a;
+    --term-accent: #0a7a3d;
+    --term-accent-dim: #0a7a3d;
+    --term-danger: #c22f24;
+  }
+}
+
+body {
+  background: var(--term-bg);
+  color: var(--term-text);
+  font-family: var(--term-font);
+}
+
+.shell {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 14px 32px;
+}
+
+.term-header {
+  border: 1px solid var(--term-border);
+  background: var(--term-surface);
+  border-radius: 4px;
+  padding: 0 14px 14px;
+  margin-bottom: 12px;
+}
+
+.term-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--term-border);
+  margin: 0 -14px 12px;
+  padding: 6px 10px;
+  color: var(--term-muted);
+  font-size: 12px;
+}
+
+.term-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--term-border);
+  background: var(--term-surface-2);
+}
+
+.term-title { margin-left: 6px; }
+
+.term-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.greeting { color: var(--term-accent); margin: 0; font-size: 13px; }
+.greeting::before { content: "# "; color: var(--term-muted); }
+
+.clock {
+  font-size: 52px;
+  line-height: 1.1;
+  margin: 2px 0;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.date { color: var(--term-muted); margin: 0; font-size: 14px; }
+
+.theme-toggle { display: flex; gap: 0; }
+.theme-toggle button {
+  font-family: var(--term-font);
+  font-size: 12px;
+  background: var(--term-surface-2);
+  color: var(--term-muted);
+  border: 1px solid var(--term-border);
+  border-radius: 0;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.theme-toggle button:first-child { border-radius: 3px 0 0 3px; }
+.theme-toggle button:last-child { border-radius: 0 3px 3px 0; }
+.theme-toggle button[aria-pressed="true"] {
+  color: var(--term-bg);
+  background: var(--term-accent);
+  border-color: var(--term-accent);
+}
+.theme-toggle button:focus-visible,
+.search button:focus-visible,
+.search input:focus-visible,
+.data-row button:focus-visible,
+.link-card:focus-visible {
+  outline: 2px solid var(--term-accent);
+  outline-offset: 1px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--term-border);
+  background: var(--term-surface);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+.search-prompt { color: var(--term-accent); font-weight: 700; }
+.search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--term-text);
+  font-family: var(--term-font);
+  font-size: 15px;
+}
+.search button,
+.data-row button,
+.file-label {
+  font-family: var(--term-font);
+  font-size: 13px;
+  background: var(--term-surface-2);
+  color: var(--term-text);
+  border: 1px solid var(--term-border);
+  border-radius: 3px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.search button:hover,
+.data-row button:hover,
+.file-label:hover { border-color: var(--term-accent-dim); }
+.data-row button.danger { color: var(--term-danger); }
+
+.hint { color: var(--term-muted); font-size: 12px; margin: 6px 2px 12px; }
+.hint code { color: var(--term-accent); margin-right: 2px; }
+
+.panel {
+  border: 1px solid var(--term-border);
+  background: var(--term-surface);
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+.panel-title {
+  font-size: 13px;
+  color: var(--term-accent);
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.panel-title::before { content: "## "; color: var(--term-muted); }
+
+.weather-body { font-size: 14px; margin: 0; }
+.weather-credit { color: var(--term-muted); font-size: 11px; margin: 6px 0 0; }
+
+.link-group { margin-bottom: 14px; }
+.link-group.subtle { opacity: 0.82; }
+.link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.link-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--term-border);
+  background: var(--term-surface);
+  border-radius: 4px;
+  padding: 9px 10px;
+  text-decoration: none;
+  color: var(--term-text);
+}
+.link-card:hover { border-color: var(--term-accent-dim); }
+.link-mono {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--term-border);
+  border-radius: 3px;
+  background: var(--term-surface-2);
+  color: var(--term-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.link-name { display: block; font-size: 13px; font-weight: 600; }
+.link-desc { display: block; font-size: 11px; color: var(--term-muted); }
+
+.data-panel { margin-top: 18px; }
+.data-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.merge-label { font-size: 12px; color: var(--term-muted); }
+.data-meta, .data-note { font-size: 12px; color: var(--term-muted); }
+.data-status { font-size: 12px; color: var(--term-accent); min-height: 1em; }
+
+.term-footer {
+  color: var(--term-muted);
+  font-size: 11px;
+  text-align: center;
+  margin-top: 20px;
+}

@@ -1,0 +1,89 @@
+// settings.ts — localStorage-backed synchronous settings.
+// Theme uses the suite-shared key `suite-theme` (NOT namespaced, by design:
+// the choice propagates to the other suite tools on the same origin).
+// newtab-specific keys are namespaced with the `newtab-v2` prefix.
+
+export type Theme = 'light' | 'dark' | 'system';
+export const THEME_KEY = 'suite-theme';
+
+const SETTINGS_KEY = 'newtab-v2:settings';
+const LAYOUT_KEY = 'newtab-v2:layout';
+const LAST_EXPORT_KEY = 'newtab-v2:last-export';
+
+export interface DisplaySettings {
+  density: 'dense' | 'normal';
+  fontSize: number;
+}
+
+const DEFAULT_SETTINGS: DisplaySettings = { density: 'dense', fontSize: 14 };
+
+export function getTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    if (t === 'light' || t === 'dark' || t === 'system') return t;
+  } catch { /* ignore */ }
+  return 'system';
+}
+
+export function setTheme(theme: Theme): void {
+  try { localStorage.setItem(THEME_KEY, theme); } catch { /* ignore */ }
+  document.documentElement.setAttribute('data-theme', theme);
+}
+
+export function getSettings(): DisplaySettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<DisplaySettings>) };
+  } catch { /* ignore */ }
+  return { ...DEFAULT_SETTINGS };
+}
+
+export function setSettings(s: DisplaySettings): void {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ }
+}
+
+export interface Layout {
+  widgets: string[]; // widget ids in display order
+}
+
+export function getLayout(): Layout {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (raw) return JSON.parse(raw) as Layout;
+  } catch { /* ignore */ }
+  return { widgets: ['clock', 'weather', 'links'] };
+}
+
+export function setLayout(l: Layout): void {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(l)); } catch { /* ignore */ }
+}
+
+export function getLastExport(): string | null {
+  try { return localStorage.getItem(LAST_EXPORT_KEY); } catch { return null; }
+}
+
+export function setLastExport(iso: string): void {
+  try { localStorage.setItem(LAST_EXPORT_KEY, iso); } catch { /* ignore */ }
+}
+
+/** Snapshot of all localStorage-held data, for backup export. */
+export function snapshotLocalSettings(): Record<string, unknown> {
+  return {
+    theme: getTheme(),
+    settings: getSettings(),
+    layout: getLayout(),
+    lastExport: getLastExport(),
+  };
+}
+
+export function applyLocalSettings(snap: Record<string, unknown>): void {
+  if (snap.theme === 'light' || snap.theme === 'dark' || snap.theme === 'system') {
+    setTheme(snap.theme);
+  }
+  if (snap.settings && typeof snap.settings === 'object') {
+    setSettings({ ...DEFAULT_SETTINGS, ...(snap.settings as Partial<DisplaySettings>) });
+  }
+  if (snap.layout && typeof snap.layout === 'object') {
+    setLayout(snap.layout as Layout);
+  }
+}

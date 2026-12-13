@@ -1,0 +1,1 @@
+{"dependencies":{"dexie":"^4.0.11"},"devDependencies":{"typescript":"^5.7.3","vite":"^6.0.7"},"name":"newtab","private":true,"scripts":{"build":"tsc --noEmit && vite build","dev":"vite","preview":"vite preview"},"type":"module","version":"2.0.0"}
