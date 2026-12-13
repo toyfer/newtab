@@ -3,14 +3,28 @@
 // are already on screen by then — two-phase startup, DESIGN.md §3.0).
 // All rendering via createElement/textContent; no innerHTML from data.
 
-import { db, seedIfEmpty, type BookmarkGroup } from '../storage/db';
+import { db, type BookmarkGroup } from '../storage/db';
 import type { Widget } from './registry';
 
 function firstGrapheme(name: string): string {
   return [...name][0] ?? '';
 }
 
+function renderEmpty(el: HTMLElement): void {
+  const section = document.createElement('section');
+  section.className = 'link-group links-empty';
+  const msg = document.createElement('p');
+  msg.className = 'links-empty-msg';
+  msg.textContent = 'リンクはまだありません。';
+  const guide = document.createElement('p');
+  guide.className = 'links-empty-guide';
+  guide.textContent = '追加するには、下の data ペインから JSON バックアップを import してください（export した bookmarks が取り込まれます）。取り込んだリンクはここに表示され、ターミナルから open <名前> でも開けます。';
+  section.append(msg, guide);
+  el.replaceChildren(section);
+}
+
 function renderGroups(el: HTMLElement, groups: BookmarkGroup[]): void {
+  if (groups.length === 0) { renderEmpty(el); return; }
   const frag = document.createDocumentFragment();
   for (const group of [...groups].sort((a, b) => a.order - b.order)) {
     const section = document.createElement('section');
@@ -48,11 +62,11 @@ export const linksWidget: Widget = {
   id: 'links',
   title: 'リンク',
   mount(el) {
-    // DB phase: open Dexie, seed on first run, then render. Any failure
-    // leaves the slot empty (fail-silent) without affecting the shell.
+    // DB phase: open Dexie, then render (no link seeding — a fresh
+    // environment shows the empty-state guidance). Any failure leaves
+    // the slot empty (fail-silent) without affecting the shell.
     void (async () => {
       try {
-        await seedIfEmpty();
         const groups = await db.bookmarks.orderBy('order').toArray();
         renderGroups(el, groups);
       } catch { /* fail-silent */ }
@@ -63,7 +77,6 @@ export const linksWidget: Widget = {
 /** Re-render after an import/reset so the visible links follow the data. */
 export async function refreshLinks(el: HTMLElement): Promise<void> {
   try {
-    await seedIfEmpty();
     const groups = await db.bookmarks.orderBy('order').toArray();
     renderGroups(el, groups);
   } catch { /* fail-silent */ }

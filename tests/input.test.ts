@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { CommandRegistry, discoverCommands } from '../src/terminal/registry';
 import { TerminalInput, installSlashFocus } from '../src/terminal/input';
 import { MemoryHistoryStore } from '../src/terminal/history';
-import { SEED_BANGS, SEED_BOOKMARKS } from '../src/storage/db';
+import { SEED_BANGS } from '../src/storage/db';
 import type { FlatLink } from '../src/terminal/types';
 
-const flatLinks: FlatLink[] = SEED_BOOKMARKS.flatMap((g) =>
+const FIXTURE_GROUPS = [
+  { title: 'fixture', links: [
+    { name: 'GitHub', url: 'https://github.com/', desc: 'repos' },
+    { name: 'Gmail', url: 'https://mail.google.com/', desc: 'mail' },
+    { name: 'Google カレンダー', url: 'https://calendar.google.com/', desc: 'cal' },
+    { name: 'Google ドライブ', url: 'https://drive.google.com/', desc: 'files' },
+    { name: 'YouTube', url: 'https://www.youtube.com/', desc: 'video' },
+  ] },
+];
+const flatLinks: FlatLink[] = FIXTURE_GROUPS.flatMap((g) =>
   g.links.map((l) => ({ name: l.name, url: l.url, desc: l.desc, group: g.title })),
 );
 

@@ -1,7 +1,8 @@
 // main.ts — two-phase startup (DESIGN.md §3.0).
 // Phase 1 (synchronous, no IndexedDB): shell + clock + theme toggle +
 // terminal render from localStorage / the static bundle alone. The
-// terminal works immediately on seed data (bangs / links).
+// terminal works immediately on the built-in bang defaults;
+// links start empty (no seeding) and fill in from the DB if present.
 // Phase 2 (async): Dexie opens, links fill in, data panel activates,
 // terminal data (bangs / bookmarks / history) is refreshed from the DB.
 //
@@ -17,9 +18,8 @@ import { discoverWidgets } from './widgets/discover';
 import { refreshLinks } from './widgets/links';
 import {
   getTheme, setTheme, getLastExport, setLastExport, getSearchTemplate,
-  type Theme,
 } from './storage/settings';
-import { db, SEED_BANGS, SEED_BOOKMARKS, seedIfEmpty, type BookmarkGroup } from './storage/db';
+import { db, SEED_BANGS, seedIfEmpty, type BookmarkGroup } from './storage/db';
 import { exportJSON, importJSON, fullReset } from './storage/backup';
 import { CommandRegistry, discoverCommands } from './terminal/registry';
 import { Dispatcher } from './terminal/dispatch';
@@ -39,20 +39,9 @@ for (const w of widgetRegistry.all()) {
   if (slot) widgetRegistry.mountInto(w.id, slot, {});
 }
 
-// Theme toggle UI (key `suite-theme`, shared with the other suite tools).
-function syncThemeToggle(): void {
-  const current = getTheme();
-  document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === current));
-  });
-}
-document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    setTheme(btn.dataset.themeSet as Theme);
-    syncThemeToggle();
-  });
-});
-syncThemeToggle();
+// Theme is changed only through the terminal (`theme` command) —
+// input is consolidated into the command line (2026-12-13). The
+// `suite-theme` key/mechanism itself is unchanged.
 
 // ---------- Terminal (P2) ----------
 
@@ -63,7 +52,7 @@ function flattenLinks(groups: BookmarkGroup[]): FlatLink[] {
 }
 
 let bangs = new Map(SEED_BANGS.map((b) => [b.key, b.template]));
-let flatLinks = flattenLinks(SEED_BOOKMARKS);
+let flatLinks: FlatLink[] = [];
 
 const commandRegistry = new CommandRegistry();
 commandRegistry.registerAll(discoverCommands());
@@ -121,7 +110,7 @@ function makeContext(): CommandContext {
     links: () => flatLinks,
     bangs: () => bangs,
     getTheme,
-    setTheme: (t) => { setTheme(t); syncThemeToggle(); },
+    setTheme: (t) => { setTheme(t); },
   };
 }
 
@@ -225,9 +214,9 @@ async function initDbPhase(): Promise<void> {
       db.bookmarks.orderBy('order').toArray(),
     ]);
     if (rows.length > 0) bangs = new Map(rows.map((r) => [r.key, r.template]));
-    if (groups.length > 0) flatLinks = flattenLinks(groups);
+    flatLinks = flattenLinks(groups);
     syncTerminalData();
-  } catch { /* terminal keeps working on seed defaults */ }
+  } catch { /* terminal keeps working on built-in bang defaults */ }
   await refreshDataMeta();
 }
 void initDbPhase();
@@ -280,7 +269,7 @@ document.getElementById('btn-reset')?.addEventListener('click', () => {
       await fullReset();
       if (linksSlot) await refreshLinks(linksSlot);
       await initDbPhase();
-      setStatus('初期化しました（seed データで再構築）');
+      setStatus('初期化しました（リンクは空の状態です）');
     } catch {
       setStatus('初期化に失敗しました');
     }

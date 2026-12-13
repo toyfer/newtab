@@ -5,7 +5,7 @@ import { db, seedIfEmpty } from '../src/storage/db';
 
 describe('Dexie history (schema v2)', () => {
   it('persists across store instances (reload) and keeps v1 data intact', async () => {
-    await seedIfEmpty(); // v1 tables seeded
+    await seedIfEmpty(); // bangs seeded; links are NOT seeded (2026-12-13)
     const s1 = new DexieHistoryStore();
     await s1.add('help');
     await s1.add('theme dark');
@@ -15,8 +15,8 @@ describe('Dexie history (schema v2)', () => {
     expect(await s2.list()).toEqual(['theme dark', 'help']);
     expect(await s2.chronological()).toEqual(['help', 'theme dark']);
 
-    // v1 data untouched by the v2 upgrade
-    expect(await db.bookmarks.count()).toBe(3);
+    // v1 data untouched by the v2 upgrade; no seeded links (2026-12-13)
+    expect(await db.bookmarks.count()).toBe(0);
     expect(await db.commandSettings.count()).toBe(8);
     expect(db.verno).toBe(2);
   });

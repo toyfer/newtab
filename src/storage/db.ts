@@ -70,43 +70,6 @@ export class NewtabDB extends Dexie {
 
 export const db = new NewtabDB();
 
-/** v1 seed dataset: 3 groups / 11 links, order matters (suite tools first). */
-export const SEED_BOOKMARKS: BookmarkGroup[] = [
-  {
-    id: 'tools',
-    title: 'ツール',
-    order: 0,
-    links: [
-      { name: '全銀コード検索', url: 'https://toyfer.github.io/zengin-search/', desc: '金融機関・支店コード' },
-      { name: '住所正規化', url: 'https://toyfer.github.io/abr-address-normalizer/', desc: 'ABR 正規表記に変換' },
-      { name: '郵便番号検索', url: 'https://toyfer.github.io/postal-search/', desc: '郵便番号・住所の検索' },
-    ],
-  },
-  {
-    id: 'frequent',
-    title: 'よく使う',
-    order: 1,
-    links: [
-      { name: 'GitHub', url: 'https://github.com/', desc: 'リポジトリ', mono: 'GH' },
-      { name: 'Gmail', url: 'https://mail.google.com/', desc: 'メール', mono: 'GM' },
-      { name: 'Google カレンダー', url: 'https://calendar.google.com/', desc: '予定', mono: 'GC' },
-      { name: 'Google ドライブ', url: 'https://drive.google.com/', desc: 'ファイル', mono: 'GD' },
-      { name: 'YouTube', url: 'https://www.youtube.com/', desc: '動画', mono: 'YT' },
-    ],
-  },
-  {
-    id: 'other-tools',
-    title: 'そのほかのツール',
-    subtle: true,
-    order: 2,
-    links: [
-      { name: 'カスタムカレンダー', url: 'https://toyfer.github.io/custom-calendar/', desc: 'Google カレンダー UI' },
-      { name: 'ブックマーク変換', url: 'https://toyfer.github.io/bookmarks-to-html/', desc: 'ブックマークを HTML へ' },
-      { name: '子供向け時計', url: 'https://toyfer.github.io/child_clock/', desc: 'アナログ時計の学習' },
-    ],
-  },
-];
-
 /** v1 bang dataset, seeded into commandSettings (dispatch itself is P2;
     P1's minimal search box reads the same table). */
 export const SEED_BANGS: CommandSetting[] = [
@@ -120,12 +83,13 @@ export const SEED_BANGS: CommandSetting[] = [
   { key: 'a', template: 'https://toyfer.github.io/abr-address-normalizer/' },
 ];
 
-/** Seed bookmarks and bangs on first run only. */
+/** Seed bangs on first run only.
+    Links are NOT seeded (2026-12-13, job newtab-v2-ui): a fresh
+    environment starts with zero bookmarks so people other than the
+    author can use the page. Existing stored bookmarks are untouched —
+    this only ever fills an empty commandSettings table. */
 export async function seedIfEmpty(): Promise<void> {
-  await db.transaction('rw', db.bookmarks, db.commandSettings, async () => {
-    if ((await db.bookmarks.count()) === 0) {
-      await db.bookmarks.bulkPut(SEED_BOOKMARKS);
-    }
+  await db.transaction('rw', db.commandSettings, async () => {
     if ((await db.commandSettings.count()) === 0) {
       await db.commandSettings.bulkPut(SEED_BANGS);
     }
