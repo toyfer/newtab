@@ -1,10 +1,12 @@
 import type { CommandDef } from '../terminal/types';
 import { isUrlLike, toAbsoluteUrl } from '../terminal/url';
+import { linkCandidates } from './_complete';
 
 const open: CommandDef = {
   name: 'open',
   description: 'リンク名または URL を開く',
   usage: 'open <link-name|url>',
+  complete: (c) => linkCandidates(c),
   run(ctx, args) {
     const target = args.join(' ').trim();
     if (!target) return { text: 'usage: open <link-name|url>' };

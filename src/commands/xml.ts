@@ -1,11 +1,13 @@
 // xml.ts — XML syntax check via DOMParser (P3).
 import type { CommandDef } from '../terminal/types';
 import { dataFromResolved, err, MULTILINE_HINT } from './_toolbox';
+import { fileCandidates } from './_complete';
 
 const xml: CommandDef = {
   name: 'xml',
   description: 'XML の構文検査（DOMParser）',
   usage: `xml '<xml>' — ${MULTILINE_HINT}`,
+  complete: (c) => (c.argIndex === 0 ? fileCandidates(c) : []),
   async run(_ctx, args) {
     try {
       if (!args.length) return err('xml', "usage: xml '<xml>'");

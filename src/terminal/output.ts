@@ -54,6 +54,8 @@ export class TerminalOutput implements OutputSink {
         const a = document.createElement('a');
         a.className = 'link-card';
         a.href = link.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
         const name = document.createElement('span');
         name.className = 'link-name';
         name.textContent = link.name;

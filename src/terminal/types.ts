@@ -62,6 +62,33 @@ export interface CommandContext {
   closeView?(): void;
 }
 
+/** Live data a completion provider may draw candidates from — the same
+    snapshot the registry builds its flat candidate list from. */
+export interface CompletionData {
+  bangs: BangDef[];
+  links: FlatLink[];
+  files: string[];
+}
+
+/** Context for context-aware argument completion (job
+    newtab-completion-unzip, 2026-12-13). A command optionally declares
+    `complete` on its CommandDef; the registry calls it when the cursor
+    is in an argument position of that command. Providers are
+    SYNCHRONOUS and pure: every datum they need (workspace file names,
+    bookmark links, the registered command list) is already held
+    synchronously by the registry, so no async path is introduced. */
+export interface CompletionContext {
+  /** Arguments before the one being completed (command name excluded). */
+  args: string[];
+  /** Index of the argument being completed (0 = first argument). */
+  argIndex: number;
+  /** The partial text of the argument being completed. */
+  partial: string;
+  data: CompletionData;
+  /** All registered commands, user-defined ones included. */
+  commands: CommandDef[];
+}
+
 export interface CommandDef {
   name: string;
   aliases?: string[];
@@ -69,6 +96,11 @@ export interface CommandDef {
   usage?: string;
   /** P5: true for user-defined commands (marked distinctly in help/list/completion). */
   userDefined?: boolean;
+  /** Context-aware argument completion: candidates for the argument at
+      ctx.argIndex. Plain strings are accepted (kind 'arg'); return
+      CompletionCandidate[] when a specific kind (file / link) applies.
+      Omit for commands whose arguments have no meaningful candidates. */
+  complete?(ctx: CompletionContext): (CompletionCandidate | string)[];
   run(ctx: CommandContext, args: string[]): Promise<CommandResult> | CommandResult;
 }
 
@@ -77,7 +109,7 @@ export interface BangDef {
   template: string;
 }
 
-export type CompletionKind = 'command' | 'bang' | 'link' | 'file';
+export type CompletionKind = 'command' | 'bang' | 'link' | 'file' | 'arg';
 
 export interface CompletionCandidate {
   /** Text inserted when the candidate is accepted (first token). */

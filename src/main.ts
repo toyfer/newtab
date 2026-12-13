@@ -107,7 +107,12 @@ const logEl = document.getElementById('term-log') as HTMLElement;
 const panelsEl = document.getElementById('term-panels') as HTMLElement;
 const output = new TerminalOutput(logEl, panelsEl);
 
-const openUrl = (url: string): void => { location.href = url; };
+// Outbound navigation opens in a NEW tab (job newtab-completion-unzip
+// addendum, 2026-12-13): newtab itself must stay open. Every programmatic
+// navigation funnels through here (dispatch stages 2–5 and the `open`
+// command), and dispatch reaches this synchronously within the Enter
+// key's user-activation, so popup blockers do not block the new tab.
+const openUrl = (url: string): void => { window.open(url, '_blank', 'noopener'); };
 
 // ---------- UI3: on-demand overlay (links / data / scripts) ----------
 // Composition revision (2026-12-13, newtab-v2-ui3): links, data

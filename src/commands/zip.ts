@@ -6,6 +6,7 @@ import { unzipSync } from 'fflate';
 import type { CommandDef } from '../terminal/types';
 import { err } from './_toolbox';
 import { fmtSize, resolveFileBlob } from '../workspace/files';
+import { fileCandidates } from './_complete';
 
 export interface ZipEntryInfo {
   name: string;
@@ -25,6 +26,11 @@ const zip: CommandDef = {
   name: 'zip',
   description: 'ZIP ファイルの内容確認（展開一覧）',
   usage: 'zip [list] <file.zip> — ワークスペース内の ZIP の中身を一覧する',
+  complete: (c) => {
+    if (c.argIndex === 0) return ['list', ...fileCandidates(c)];
+    if (c.argIndex === 1 && c.args[0]?.toLowerCase() === 'list') return fileCandidates(c);
+    return [];
+  },
   async run(_ctx, args) {
     try {
       let rest = args;

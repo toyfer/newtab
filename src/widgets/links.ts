@@ -38,6 +38,8 @@ function renderGroups(el: HTMLElement, groups: BookmarkGroup[]): void {
       const a = document.createElement('a');
       a.className = 'link-card';
       a.href = link.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
       const mono = document.createElement('span');
       mono.className = 'link-mono';
       mono.textContent = link.mono ?? firstGrapheme(link.name);

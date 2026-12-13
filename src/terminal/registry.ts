@@ -9,8 +9,10 @@ import type {
   BangDef,
   CommandDef,
   CompletionCandidate,
+  CompletionContext,
   FlatLink,
 } from './types';
+import { tokenize } from './parser';
 
 export interface RegistryData {
   bangs: BangDef[];
@@ -82,6 +84,48 @@ export class CommandRegistry {
     return this.candidates.filter((c) => c.value.toLowerCase().startsWith(p) && c.value.length > prefix.length);
   }
 
+  /**
+   * Context-aware completion for a whole input line (job
+   * newtab-completion-unzip). Returns the raw `base` (everything before
+   * the token being completed, including its trailing space) and the
+   * candidates for that token. In command position this is the classic
+   * flat match; in an argument position the command's own `complete`
+   * provider (CommandDef.complete) supplies the candidates, filtered
+   * by the current partial token.
+   */
+  matchInput(value: string): { base: string; candidates: CompletionCandidate[] } {
+    const { base, partial, completed } = splitCurrentToken(value);
+    if (completed.length === 0) {
+      return { base, candidates: partial ? this.match(partial) : [] };
+    }
+    const def = this.find(completed[0]);
+    if (!def?.complete) return { base, candidates: [] };
+    const ctx: CompletionContext = {
+      args: completed.slice(1),
+      argIndex: completed.length - 1,
+      partial,
+      data: this.data,
+      commands: this.all(),
+    };
+    let provided: (CompletionCandidate | string)[];
+    try {
+      provided = def.complete(ctx) ?? [];
+    } catch {
+      return { base, candidates: [] };
+    }
+    const p = partial.toLowerCase();
+    const out: CompletionCandidate[] = [];
+    for (const c of provided) {
+      const cand: CompletionCandidate = typeof c === 'string'
+        ? { value: c, kind: 'arg', label: c }
+        : c;
+      if (!cand.value.toLowerCase().startsWith(p)) continue;
+      if (p && cand.value.length <= partial.length) continue;
+      out.push(cand);
+    }
+    return { base, candidates: out };
+  }
+
   helpLines(): string[] {
     return this.all().map((d) => {
       const alias = d.aliases?.length ? ` (${d.aliases.join(', ')})` : '';
@@ -132,4 +176,58 @@ export function discoverCommands(): CommandDef[] {
     }
   }
   return defs.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Split a raw input line into the tokens already completed, the raw
+ * base before the current token, and the current token's unquoted
+ * partial text. Mirrors parser.ts quoting/escaping: the current token
+ * starts at the last token-start position a parser-style scan finds;
+ * a line ending in unquoted whitespace starts a fresh empty token.
+ */
+export function splitCurrentToken(value: string): {
+  base: string;
+  partial: string;
+  completed: string[];
+} {
+  let quote: "'" | '"' | null = null;
+  let tokenStart = -1; // raw index where the current token began
+  let inToken = false;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      else if (ch === '\\' && value[i + 1] === "'") i++;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '"') quote = null;
+      else if (ch === '\\' && i + 1 < value.length) i++;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < value.length) {
+      if (!inToken) { tokenStart = i; inToken = true; }
+      i++;
+    } else if (ch === "'" || ch === '"') {
+      if (!inToken) { tokenStart = i; inToken = true; }
+      quote = ch;
+    } else if (/\s/.test(ch)) {
+      inToken = false;
+      tokenStart = -1;
+    } else if (!inToken) {
+      tokenStart = i;
+      inToken = true;
+    }
+  }
+  const tokens = tokenize(value);
+  if (!inToken) {
+    // Ends with unquoted whitespace (or is empty): a fresh token.
+    return { base: value, partial: '', completed: tokens };
+  }
+  const rawPartial = value.slice(tokenStart);
+  return {
+    base: value.slice(0, tokenStart),
+    partial: tokenize(rawPartial)[0] ?? '',
+    completed: tokens.slice(0, -1),
+  };
 }

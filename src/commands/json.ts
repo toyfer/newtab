@@ -1,6 +1,7 @@
 // json.ts — JSON format / validate / structural compare (P3).
 import type { CommandDef } from '../terminal/types';
 import { decodeEscapes, err, fileTextIfFile, MULTILINE_HINT } from './_toolbox';
+import { fileCandidates } from './_complete';
 
 /** Try raw text first (valid JSON escapes stay intact), then the
  *  \n-expanded form (multi-line paste mechanism). */
@@ -126,6 +127,7 @@ const json: CommandDef = {
   name: 'json',
   description: 'JSON の整形・検証・比較',
   usage: `json [format] '<json>|<file>' | json validate '<json>|<file>' | json compare '<json1>|<file1>' '<json2>|<file2>' — 保存済みファイル名も可。${MULTILINE_HINT}`,
+  complete: (c) => (c.argIndex === 0 ? ['format', 'validate', 'compare', ...fileCandidates(c)] : fileCandidates(c)),
   async run(_ctx, args) {
     let sub = 'format';
     let rest = args;

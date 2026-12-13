@@ -1,6 +1,7 @@
 // diff.ts — line-based diff of two texts, rendered to the panel (P3).
 import type { CommandDef } from '../terminal/types';
 import { err, resolveToken, MULTILINE_HINT } from './_toolbox';
+import { fileCandidates } from './_complete';
 
 /** LCS-based line diff. Returns display lines prefixed ' ', '- ', '+ '. */
 export function diffLines(aText: string, bText: string): string[] {
@@ -29,6 +30,7 @@ const diff: CommandDef = {
   name: 'diff',
   description: '2つのテキストの行ベース diff（パネル表示）',
   usage: `diff '<text1>' '<text2>' — ${MULTILINE_HINT}`,
+  complete: (c) => fileCandidates(c),
   async run(_ctx, args) {
     try {
       if (args.length < 2) return err('diff', `usage: diff '<text1>' '<text2>'（2つの引数が必要）`);

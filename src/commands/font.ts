@@ -8,6 +8,7 @@ import { FONTS, FONT_IDS, applyFont, currentFont } from '../theme/fonts';
 // that. `font default` returns to the built-in system stack.
 
 const font: CommandDef = {
+  complete: (c) => (c.argIndex === 0 ? [...FONT_IDS] : []),
   name: 'font',
   description: 'フォントを表示・切り替え（選択した時点で初めて読み込む遅延ロード）',
   usage: 'font [default|mplus1code|noto-mono-cjk|biz-udgothic|jetbrains]',

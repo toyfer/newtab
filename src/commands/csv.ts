@@ -1,6 +1,7 @@
 // csv.ts — CSV structure inspection, aggregation, duplicate detection (P3).
 import type { CommandDef } from '../terminal/types';
 import { dataFromResolved, err, MULTILINE_HINT } from './_toolbox';
+import { fileCandidates } from './_complete';
 
 /** Minimal RFC-4180-ish CSV parser: quotes, escaped quotes, CRLF. */
 export function parseCsv(input: string): string[][] {
@@ -47,6 +48,16 @@ const csv: CommandDef = {
   name: 'csv',
   description: 'CSV の構造検査・集計・重複検出',
   usage: `csv [check] '<data>|<file>' | csv count '<data>|<file>' | csv sum|avg <列名|番号> '<data>|<file>' | csv dup [列名|番号] '<data>|<file>' — データの代わりに保存済みファイル名も可（例: csv check budget.csv）。${MULTILINE_HINT}`,
+  complete: (c) => {
+    const sub = (c.args[0] ?? '').toLowerCase();
+    if (c.argIndex === 0) return [...SUBS, ...fileCandidates(c)];
+    if (SUBS.includes(sub)) {
+      // sum/avg take a column first: the file is the argument after it.
+      if ((sub === 'sum' || sub === 'avg') && c.argIndex === 1) return [];
+      return fileCandidates(c);
+    }
+    return fileCandidates(c);
+  },
   async run(_ctx, args) {
     try {
       let sub = 'check';

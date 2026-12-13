@@ -16,7 +16,7 @@ export interface TerminalInputOptions {
 export class TerminalInput {
   private cycleList: CompletionCandidate[] = [];
   private cycleIndex = -1;
-  /** The input value when cycling started; its tail (args) is preserved. */
+  /** Input text before the current token when cycling started. */
   private cycleBase = '';
   private historyItems: string[] = [];
   private historyIndex: number | null = null;
@@ -46,20 +46,30 @@ export class TerminalInput {
     this.historyIndex = null;
   }
 
-  /** Completion candidates for the current first token. */
+  /** Completion candidates for the token currently being typed —
+      command names in command position, context-aware argument
+      candidates (registry.matchInput) in argument positions. */
   candidates(): CompletionCandidate[] {
-    const value = this.inputEl.value;
-    if (!value || /\s/.test(value)) return [];
-    return this.opts.registry.match(value);
+    if (!this.inputEl.value) return [];
+    return this.opts.registry.matchInput(this.inputEl.value).candidates;
   }
 
-  /** Full text of the ghost candidate, or '' when there is none. */
+  /** Raw input text before the current token (kept when a candidate
+      is accepted or cycled into place). */
+  private completionBase(): string {
+    return this.opts.registry.matchInput(this.inputEl.value).base;
+  }
+
+  /** Full input text with the ghost candidate in place, or '' . */
   ghostText(): string {
     const c = this.cycleIndex >= 0 ? this.cycleList[this.cycleIndex] : this.candidates()[0];
     if (!c) return '';
     const value = this.inputEl.value;
-    if (this.cycleIndex >= 0) return c.value;
-    return c.value.toLowerCase().startsWith(value.toLowerCase()) ? c.value : '';
+    const full = this.cycleIndex >= 0
+      ? this.cycleBase + c.value
+      : this.completionBase() + c.value;
+    if (this.cycleIndex >= 0) return full;
+    return full.toLowerCase().startsWith(value.toLowerCase()) ? full : '';
   }
 
   refreshGhost(): void {
@@ -81,24 +91,26 @@ export class TerminalInput {
   acceptGhost(): void {
     const c = this.cycleIndex >= 0 ? this.cycleList[this.cycleIndex] : this.candidates()[0];
     if (!c) return;
-    this.inputEl.value = c.value;
+    this.inputEl.value = (this.cycleIndex >= 0 ? this.cycleBase : this.completionBase()) + c.value;
     this.cycleIndex = -1;
     this.cycleList = [];
     this.refreshGhost();
   }
 
-  /** Cycle candidates with Tab / Shift+Tab, inserting each in turn. */
+  /** Cycle candidates with Tab / Shift+Tab, inserting each in turn.
+      Only the current token is replaced; everything before it (the
+      cycle base: command + earlier args) is preserved. */
   cycle(dir: 1 | -1): void {
     if (this.cycleIndex < 0) {
       const list = this.candidates();
       if (list.length === 0) return;
       this.cycleList = list;
-      this.cycleBase = this.inputEl.value;
+      this.cycleBase = this.completionBase();
       this.cycleIndex = dir === 1 ? 0 : list.length - 1;
     } else {
       this.cycleIndex = (this.cycleIndex + dir + this.cycleList.length) % this.cycleList.length;
     }
-    this.inputEl.value = this.cycleList[this.cycleIndex].value;
+    this.inputEl.value = this.cycleBase + this.cycleList[this.cycleIndex].value;
     this.refreshGhost();
   }
 

@@ -2,11 +2,13 @@
 import type { CommandDef } from '../terminal/types';
 import { err } from './_toolbox';
 import { removeFile } from '../workspace/files';
+import { fileCandidates } from './_complete';
 
 const rm: CommandDef = {
   name: 'rm',
   description: 'ワークスペースのファイルを削除',
   usage: 'rm <file>',
+  complete: (c) => (c.argIndex === 0 ? fileCandidates(c) : []),
   async run(_ctx, args) {
     try {
       if (args.length !== 1) return err('rm', 'usage: rm <file>');

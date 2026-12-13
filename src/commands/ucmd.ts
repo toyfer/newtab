@@ -8,11 +8,17 @@ import type { CommandDef } from '../terminal/types';
 import {
   deleteUserCommand, getUserCommandHooks, listUserCommands, syncUserCommands,
 } from '../runtime/userCommands';
+import { userCommandNames } from './_complete';
 
 const ucmd: CommandDef = {
   name: 'ucmd',
   description: 'ユーザー定義コマンドの管理（一覧・削除・エディタ起動）',
   usage: 'ucmd list | ucmd rm <name> | ucmd edit [name]',
+  complete: (c) => {
+    if (c.argIndex === 0) return ['list', 'rm', 'edit', 'new'];
+    if (c.argIndex === 1 && ['rm', 'del', 'delete', 'edit', 'new'].includes((c.args[0] ?? '').toLowerCase())) return userCommandNames(c);
+    return [];
+  },
   async run(_ctx, args) {
     const sub = (args[0] ?? 'list').toLowerCase();
     const hooks = getUserCommandHooks();

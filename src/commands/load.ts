@@ -8,6 +8,7 @@
 import type { CommandDef } from '../terminal/types';
 import { err } from './_toolbox';
 import { fmtSize, loadBrowserFiles } from '../workspace/files';
+import { tempFlagCandidate } from './_complete';
 
 export function isTempFlag(a: string): boolean {
   return a === '--temp' || a === 'temp' || a === '--ephemeral' || a === '一時';
@@ -40,6 +41,7 @@ const load: CommandDef = {
   name: 'load',
   description: 'ファイルをワークスペースに読み込む（ファイル選択ダイアログ）',
   usage: 'load [--temp] — --temp は一時読み込み（保存せずセッション内のみ有効、リロードで消える）',
+  complete: (c) => tempFlagCandidate(c),
   run(ctx, args) {
     try {
       const temp = args.some(isTempFlag);

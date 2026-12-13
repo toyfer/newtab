@@ -3,11 +3,13 @@
 import type { CommandDef } from '../terminal/types';
 import { err } from './_toolbox';
 import { fmtSize, getFileLimits, listAllFiles, totalStoredBytes } from '../workspace/files';
+import { fileCandidates } from './_complete';
 
 const ls: CommandDef = {
   name: 'ls',
   description: 'ワークスペースのファイル一覧',
   usage: 'ls — [temp] は一時読み込み（保存されていない）ファイル',
+  complete: (c) => fileCandidates(c),
   async run(_ctx, _args) {
     try {
       const files = await listAllFiles();

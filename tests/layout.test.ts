@@ -76,6 +76,14 @@ describe('desktop + floating window composition (ui3)', () => {
     // Block cursor per the mock.
     expect(html).toContain('term-block-cursor');
     expect(css).toContain('.term-block-cursor');
+    // newtab-completion-unzip D4 (2026-12-13): the block cursor belongs
+    // at the input position (right after the $ prompt, before the input
+    // wrap) — it previously sat after the flex:1 input wrap, blinking
+    // next to the run button.
+    const cursorIdx = html.indexOf('term-block-cursor');
+    expect(cursorIdx).toBeGreaterThan(html.indexOf('search-prompt'));
+    expect(cursorIdx).toBeLessThan(html.indexOf('term-input-wrap'));
+    expect(cursorIdx).toBeLessThan(html.indexOf('run-btn'));
     // Terminal keeps autofocus (unchanged behaviour).
     expect(html).toMatch(/id="term-input"[^>]*autofocus/);
   });

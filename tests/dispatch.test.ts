@@ -140,6 +140,7 @@ describe('fallback chain (charter order: command → URL → bang → links → 
     // ui3 (2026-12-13): links/data/scripts/close were added as the
     // on-demand mechanism for the formerly always-visible panes.
     // newtab-themes (2026-12-13): `font` was added (lazy webfont switching).
-    expect(names).toEqual(['calc', 'clear', 'close', 'csv', 'data', 'date', 'diff', 'encode', 'font', 'hash', 'help', 'history', 'js', 'json', 'links', 'list', 'load', 'ls', 'open', 'regex', 'rm', 'scripts', 'text', 'theme', 'ucmd', 'xml', 'zip']);
+    // newtab-completion-unzip (2026-12-13): `unzip` was added.
+    expect(names).toEqual(['calc', 'clear', 'close', 'csv', 'data', 'date', 'diff', 'encode', 'font', 'hash', 'help', 'history', 'js', 'json', 'links', 'list', 'load', 'ls', 'open', 'regex', 'rm', 'scripts', 'text', 'theme', 'ucmd', 'unzip', 'xml', 'zip']);
   });
 });

@@ -3,6 +3,7 @@
 // without crypto.subtle (e.g. jsdom tests / non-secure contexts).
 import type { CommandDef } from '../terminal/types';
 import { dataFromResolved, err } from './_toolbox';
+import { fileCandidates } from './_complete';
 
 const K = [
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -61,6 +62,7 @@ const hash: CommandDef = {
   name: 'hash',
   description: 'テキストのハッシュ（SHA-256 既定、Web Crypto）',
   usage: "hash [sha1|sha256|sha384|sha512] '<text>'（改行は \\n と書く）",
+  complete: (c) => (c.argIndex === 0 ? ['sha1', 'sha256', 'sha384', 'sha512', ...fileCandidates(c)] : fileCandidates(c)),
   async run(_ctx, args) {
     try {
       let algo = 'SHA-256';
