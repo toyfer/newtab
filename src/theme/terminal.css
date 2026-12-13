@@ -66,7 +66,7 @@ th, td { border: 1px solid var(--term-border); padding: 4px 8px; text-align: lef
   --term-titlebar-text: #c8d3dd;
   --term-titlebar-muted: #8fa3b3;
   --term-titlebar-border: #11161b;
-  --term-line: var(--term-line);
+  --term-line: #26313b;
   --term-overlay-bg: rgba(8, 12, 16, 0.98);
   --term-clock: #ffffff;
   --term-cursor: #d7e3ee;
@@ -86,6 +86,7 @@ th, td { border: 1px solid var(--term-border); padding: 4px 8px; text-align: lef
   --bar-muted: #8fa3b3;
   --bar-icon-bg: #2b3641;
   --bar-icon-on-bg: #155e86;
+  --bar-icon-on-line: #57b7e8;
 }
 
 /* Light theme: ONLY the desktop and the bottom bar lighten.
@@ -153,6 +154,7 @@ html[data-theme-preset="ayu"] {
   --bar-muted: #626a73;
   --bar-icon-bg: #131721;
   --bar-icon-on-bg: #273747;
+  --bar-icon-on-line: #ffb454;
 }
 
 /* ayu mirage — ayu-colors: bg #1F2430, fg #CBCCC6, accent #FFCC66. */
@@ -187,6 +189,7 @@ html[data-theme-preset="ayu-mirage"] {
   --bar-muted: #707a8c;
   --bar-icon-bg: #2b3245;
   --bar-icon-on-bg: #33415e;
+  --bar-icon-on-line: #ffcc66;
 }
 
 /* GitHub Dark (Primer) — bg #0d1117, surface #161b22, accent #58a6ff. */
@@ -221,6 +224,7 @@ html[data-theme-preset="github"] {
   --bar-muted: #7d8590;
   --bar-icon-bg: #21262d;
   --bar-icon-on-bg: #1f6feb;
+  --bar-icon-on-line: #58a6ff;
 }
 
 /* VS Code Dark+ — editor #1e1e1e, side bar #252526, accent #007acc,
@@ -256,6 +260,7 @@ html[data-theme-preset="vscode"] {
   --bar-muted: rgba(255, 255, 255, 0.75);
   --bar-icon-bg: rgba(255, 255, 255, 0.14);
   --bar-icon-on-bg: #005a96;
+  --bar-icon-on-line: #57b7e8;
 }
 
 /* --- Webfont stacks (job newtab-themes): keyed by data-font, set by
@@ -497,7 +502,7 @@ body {
   cursor: pointer;
   padding: 0;
 }
-.bar-icon.is-on { background: #155e86; background: var(--bar-icon-on-bg); box-shadow: inset 0 -2px #57b7e8; color: #fff; }
+.bar-icon.is-on { background: #155e86; background: var(--bar-icon-on-bg); box-shadow: inset 0 -2px #57b7e8; box-shadow: inset 0 -2px var(--bar-icon-on-line); color: #fff; }
 .tmux-seg { padding: 4px 10px; border-right: 1px solid var(--bar-border); color: var(--bar-muted); }
 .tmux-seg-accent { background: var(--term-accent); color: var(--term-bg); font-weight: 700; }
 .tmux-seg-right { margin-left: auto; border-right: none; border-left: 1px solid var(--bar-border); color: var(--bar-text); }

@@ -51,5 +51,5 @@ export const REQUIRED_VARS: readonly string[] = [
   '--term-titlebar-border', '--term-line', '--term-overlay-bg',
   '--term-clock', '--term-cursor',
   '--desktop-bg', '--bar-bg', '--bar-border', '--bar-text',
-  '--bar-muted', '--bar-icon-bg', '--bar-icon-on-bg',
+  '--bar-muted', '--bar-icon-bg', '--bar-icon-on-bg', '--bar-icon-on-line',
 ];

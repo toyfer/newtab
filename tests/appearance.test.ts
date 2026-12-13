@@ -78,6 +78,23 @@ describe('presets: metadata + complete CSS palettes', () => {
     expect([...inCss].sort()).toEqual([...PRESET_IDS].sort());
   });
 
+  it('no CSS variable is defined as a self-reference; legacy --term-line is the pre-themes value', () => {
+    for (const m of css.matchAll(/(--[a-z0-9-]+)\s*:\s*var\((--[a-z0-9-]+)\)/gi)) {
+      expect(m[1], `self-referential variable ${m[1]}`).not.toBe(m[2]);
+    }
+    const root = cssBlock(/:root\s*\{([\s\S]*?)\n\}/)!;
+    expect(root).toContain('--term-line: #26313b');
+  });
+
+  it('bar-icon on-state edge colour is driven by --bar-icon-on-line (vscode keeps #57b7e8)', () => {
+    const rule = css.match(/\.bar-icon\.is-on\s*\{([^}]*)\}/)![1];
+    expect(rule).toContain('box-shadow: inset 0 -2px var(--bar-icon-on-line)');
+    const vscode = cssBlock(/html\[data-theme-preset="vscode"\]\s*\{([\s\S]*?)\n\}/)!;
+    expect(vscode).toContain('--bar-icon-on-line: #57b7e8');
+    const ayu = cssBlock(/html\[data-theme-preset="ayu"\]\s*\{([\s\S]*?)\n\}/)!;
+    expect(ayu).not.toContain('--bar-icon-on-line: #57b7e8');
+  });
+
   it('no var(--…) reference in the stylesheet is undefined', () => {
     const defined = definedVars(css);
     const referenced = new Set([...css.matchAll(/var\((--[a-z0-9-]+)\)/gi)].map((m) => m[1]));
@@ -213,6 +230,13 @@ describe('fonts: lazy loading contract', () => {
     initAppearance();
     expect(document.documentElement.getAttribute('data-font')).toBe('noto-mono-cjk');
     expect(document.querySelectorAll('link[data-newtab-font="noto-mono-cjk"]')).toHaveLength(1);
+  });
+
+  it('font listing discloses that BIZ UDGothic Latin glyphs are proportional', async () => {
+    const list = await fontCmd.run({} as CommandContext, []);
+    const text = list && 'text' in list ? list.text : '';
+    const bizLine = text.split('\n').find((l) => l.includes('biz-udgothic'));
+    expect(bizLine).toContain('欧文はプロポーショナル');
   });
 
   it('font command switches + persists; invalid id rejected without side effects', async () => {

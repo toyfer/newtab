@@ -43,6 +43,9 @@ export interface FontDef {
   /** 'native' = the webfont itself carries Japanese glyphs;
       'fallback' = Japanese is covered by the stack's JP fallbacks. */
   jp: JpCoverage;
+  /** Optional caveat shown in the `font` listing (e.g. proportional
+      Latin glyphs), in the same style as the JetBrains Mono label. */
+  note?: string;
 }
 
 const GF = 'https://fonts.googleapis.com/css2?family=';
@@ -82,6 +85,7 @@ export const FONTS: FontDef[] = [
     stack: `"BIZ UDGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans CJK JP", monospace`,
     cssUrl: `${GF}BIZ+UDGothic:wght@400;700&display=swap`,
     jp: 'native',
+    note: '欧文はプロポーショナル',
   },
   {
     id: 'jetbrains',

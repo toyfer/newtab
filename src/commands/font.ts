@@ -18,7 +18,8 @@ const font: CommandDef = {
       const lines = [`現在のフォント: ${cur.id}（${cur.label}）`, 'フォント一覧（選択時にダウンロード）:'];
       for (const f of FONTS) {
         const jp = f.jp === 'native' ? '日本語グリフ内蔵' : '日本語はフォールバックで対応';
-        lines.push(`  ${f.id} — ${f.label}（${jp}）`);
+        const note = f.note ? `・${f.note}` : '';
+        lines.push(`  ${f.id} — ${f.label}（${jp}${note}）`);
       }
       return { text: lines.join('\n') };
     }
