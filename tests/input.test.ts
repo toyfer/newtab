@@ -48,10 +48,10 @@ describe('ghost completion', () => {
     input.dispatchEvent(new Event('input'));
     key(input, 'Tab');
     const first = input.value;
-    expect(['help', 'history']).toContain(first);
+    expect(['hash', 'help', 'history']).toContain(first);
     key(input, 'Tab');
     const second = input.value;
-    expect(['help', 'history']).toContain(second);
+    expect(['hash', 'help', 'history']).toContain(second);
     expect(second).not.toBe(first);
     key(input, 'Tab', true);
     expect(input.value).toBe(first);

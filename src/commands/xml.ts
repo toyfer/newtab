@@ -1,0 +1,29 @@
+// xml.ts — XML syntax check via DOMParser (P3).
+import type { CommandDef } from '../terminal/types';
+import { dataFrom, err, MULTILINE_HINT } from './_toolbox';
+
+const xml: CommandDef = {
+  name: 'xml',
+  description: 'XML の構文検査（DOMParser）',
+  usage: `xml '<xml>' — ${MULTILINE_HINT}`,
+  run(_ctx, args) {
+    try {
+      if (!args.length) return err('xml', "usage: xml '<xml>'");
+      const input = dataFrom(args);
+      if (!input.trim()) return err('xml', '入力が空です');
+      const doc = new DOMParser().parseFromString(input, 'text/xml');
+      const perr = doc.querySelector('parsererror');
+      if (perr) {
+        const msg = (perr.textContent ?? 'parse error').trim().replace(/\s+/g, ' ');
+        return err('xml', `構文エラー: ${msg.slice(0, 300)}`);
+      }
+      const root = doc.documentElement;
+      const count = doc.getElementsByTagName('*').length;
+      return { text: `xml: 妥当な XML です（ルート要素: <${root.tagName}>、要素数: ${count}）` };
+    } catch (e) {
+      return err('xml', e instanceof Error ? e.message : '不明なエラー');
+    }
+  },
+};
+
+export default xml;

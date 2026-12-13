@@ -116,6 +116,6 @@ describe('fallback chain (charter order: command → URL → bang → links → 
 
   it('built-in commands are auto-discovered (glob)', () => {
     const names = discoverCommands().map((d) => d.name).sort();
-    expect(names).toEqual(['clear', 'help', 'history', 'list', 'open', 'theme']);
+    expect(names).toEqual(['calc', 'clear', 'csv', 'date', 'diff', 'encode', 'hash', 'help', 'history', 'json', 'list', 'open', 'regex', 'text', 'theme', 'xml']);
   });
 });
