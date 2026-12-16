@@ -1,6 +1,9 @@
 // date.ts — date differences, business days (weekends only; no holiday
 // table — a maintained Japanese holiday table would go stale, so the
 // help text states weekends-only explicitly), date ± N days (P3).
+// All dates are local-timezone calendar dates: parseDate builds a local
+// midnight, fmtDate/isBiz read local fields, and day arithmetic goes
+// through setDate so DST transitions never shift the calendar day.
 import type { CommandDef } from '../terminal/types';
 import { err } from './_toolbox';
 
@@ -10,8 +13,8 @@ export function parseDate(s: string): Date {
   const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(s.trim());
   if (!m) throw new Error(`日付の形式が不正です: ${s}（YYYY-MM-DD）`);
   const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) {
     throw new Error(`存在しない日付です: ${s}`);
   }
   return dt;
@@ -19,27 +22,44 @@ export function parseDate(s: string): Date {
 
 export function fmtDate(dt: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())}`;
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
 }
 
-const isBiz = (dt: Date) => { const w = dt.getUTCDay(); return w !== 0 && w !== 6; };
+const isBiz = (dt: Date) => { const w = dt.getDay(); return w !== 0 && w !== 6; };
+
+const startOfDay = (dt: Date) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
 
 /** Business days in (from, to] when to>=from (sign-aware). */
 export function bizDaysBetween(from: Date, to: Date): number {
   let sign = 1;
-  let a = from.getTime(), b = to.getTime();
+  let a = startOfDay(from), b = startOfDay(to);
   if (b < a) { sign = -1; [a, b] = [b, a]; }
   let count = 0;
-  for (let t = a + DAY; t <= b; t += DAY) if (isBiz(new Date(t))) count++;
+  const cur = new Date(a);
+  while (cur < b) {
+    cur.setDate(cur.getDate() + 1);
+    if (isBiz(cur)) count++;
+  }
   return sign * count;
 }
 
 export function addBizDays(from: Date, n: number): Date {
-  let t = from.getTime();
-  const step = n >= 0 ? DAY : -DAY;
+  const cur = startOfDay(from);
+  const step = n >= 0 ? 1 : -1;
   let left = Math.abs(n);
-  while (left > 0) { t += step; if (isBiz(new Date(t))) left--; }
-  return new Date(t);
+  while (left > 0) { cur.setDate(cur.getDate() + step); if (isBiz(cur)) left--; }
+  return cur;
+}
+
+export function addDays(from: Date, n: number): Date {
+  const cur = startOfDay(from);
+  cur.setDate(cur.getDate() + n);
+  return cur;
+}
+
+/** Today in the local timezone. */
+export function todayLocal(now: Date = new Date()): Date {
+  return startOfDay(now);
 }
 
 const date: CommandDef = {
@@ -63,10 +83,10 @@ const date: CommandDef = {
         const a = parseDate(args[1]);
         const n = Number(args[2]);
         if (!Number.isInteger(n)) return err('date', `日数が不正です: ${args[2]}`);
-        const out = sub === 'add' ? new Date(a.getTime() + n * DAY) : addBizDays(a, n);
+        const out = sub === 'add' ? addDays(a, n) : addBizDays(a, n);
         return { text: `${fmtDate(a)} ${n >= 0 ? '+' : ''}${n} ${sub === 'add' ? '日' : '営業日'} = ${fmtDate(out)}` };
       }
-      if (sub === 'today') return { text: `今日: ${fmtDate(new Date(Date.now()))}（ローカル日付ではなく UTC 基準）` };
+      if (sub === 'today') return { text: `今日: ${fmtDate(todayLocal())}（ローカルタイムゾーン基準）` };
       return err('date', 'usage: date diff|biz|add|bizadd …（help date を参照）');
     } catch (e) {
       return err('date', e instanceof Error ? e.message : '不明なエラー');
