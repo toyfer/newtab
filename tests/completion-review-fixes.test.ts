@@ -40,15 +40,18 @@ describe('completion review fixes', () => {
 
     input.value = 'rm rep';
     input.dispatchEvent(new Event('input'));
+    const panel = document.getElementById('term-completion-panel');
+    expect(panel?.getAttribute('role')).toBe('listbox');
+    expect(panel?.firstElementChild?.getAttribute('role')).toBe('option');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    const activeId = input.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    expect(document.getElementById(activeId!)?.getAttribute('role')).toBe('option');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
 
     const expected = 'rm report' + String.fromCharCode(92) + ' 2026.csv';
     expect(input.value).toBe(expected);
     expect(tokenize(input.value)).toEqual(['rm', 'report 2026.csv']);
     expect(input.getAttribute('role')).toBe('combobox');
-    const panel = document.getElementById('term-completion-panel');
-    expect(panel?.getAttribute('role')).toBe('listbox');
-    expect(panel?.firstElementChild?.getAttribute('role')).toBe('option');
   });
 });
