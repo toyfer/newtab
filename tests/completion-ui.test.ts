@@ -3,41 +3,66 @@ import { CommandRegistry } from '../src/terminal/registry';
 import { TerminalInput } from '../src/terminal/input';
 import { MemoryHistoryStore } from '../src/terminal/history';
 
-function setup() {
+function setup(defs = [
+  { name: 'help', description: 'ヘルプ', run: () => {} },
+  { name: 'hello', description: '挨拶', run: () => {} },
+]) {
   document.body.innerHTML = '<div class="term-input-wrap"><div id="ghost"></div><input id="term" /></div>';
   const input = document.getElementById('term') as HTMLInputElement;
   const ghost = document.getElementById('ghost') as HTMLElement;
   const registry = new CommandRegistry();
-  registry.registerAll([
-    { name: 'help', description: 'ヘルプ', run: () => {} },
-    { name: 'hello', description: '挨拶', run: () => {} },
-  ]);
-  const term = new TerminalInput(input, ghost, {
-    registry,
-    history: new MemoryHistoryStore(),
-    onSubmit: () => {},
-  });
-  return { input, term };
+  registry.registerAll(defs);
+  const history = new MemoryHistoryStore();
+  const term = new TerminalInput(input, ghost, { registry, history, onSubmit: () => {} });
+  return { input, ghost, registry, history, term };
 }
 
-function key(input: HTMLInputElement, keyName: string) {
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true, cancelable: true }));
+function key(input: HTMLInputElement, keyName: string, shift = false) {
+  const event = new KeyboardEvent('keydown', { key: keyName, shiftKey: shift, bubbles: true, cancelable: true });
+  input.dispatchEvent(event);
+  return event;
+}
+
+function panel(): HTMLElement {
+  return document.querySelector('.completion-panel') as HTMLElement;
 }
 
 describe('completion suggestion panel', () => {
-  it('opens for matching input and accepts the active candidate with Tab', () => {
+  it('opens for matching input and Tab cycles the ranked suggestions', () => {
     const { input } = setup();
     input.value = 'he';
     input.dispatchEvent(new Event('input'));
-    const panel = document.getElementById('term-completion-panel') as HTMLElement;
-    expect(panel.hidden).toBe(false);
-    key(input, 'ArrowDown');
-    const activeId = input.getAttribute('aria-activedescendant');
-    expect(activeId).toBeTruthy();
-    const expected = document.querySelector(`#${activeId} .completion-value`)?.textContent;
+    expect(panel().hidden).toBe(false);
     key(input, 'Tab');
-    expect(input.value).toBe(expected);
-    expect(panel.hidden).toBe(true);
+    const selected = input.value;
+    expect(['hello', 'help']).toContain(selected);
+    expect(input.getAttribute('aria-activedescendant')).toContain('-option-');
+    expect(document.getElementById(input.getAttribute('aria-activedescendant')!)?.getAttribute('role')).toBe('option');
+    expect(panel().hidden).toBe(false);
+  });
+
+  it('Shift+Tab cycles backward instead of accepting the selected candidate', () => {
+    const { input } = setup();
+    input.value = 'he';
+    input.dispatchEvent(new Event('input'));
+    key(input, 'Tab');
+    const first = input.value;
+    key(input, 'Tab', true);
+    expect(input.value).not.toBe(first);
+    expect(['hello', 'help']).toContain(input.value);
+    expect(panel().hidden).toBe(false);
+  });
+
+  it('keeps ArrowUp and ArrowDown for history while suggestions are visible', async () => {
+    const { input, history, term } = setup();
+    await history.add('help');
+    await term.reloadHistory();
+    input.value = 'he';
+    input.dispatchEvent(new Event('input'));
+    expect(panel().hidden).toBe(false);
+    key(input, 'ArrowUp');
+    expect(input.value).toBe('help');
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
   });
 
   it('Escape dismisses the panel without changing the input', () => {
@@ -45,17 +70,81 @@ describe('completion suggestion panel', () => {
     input.value = 'he';
     input.dispatchEvent(new Event('input'));
     key(input, 'Escape');
-    expect(document.getElementById('term-completion-panel')?.hasAttribute('hidden')).toBe(true);
+    expect(panel().hidden).toBe(true);
     expect(input.value).toBe('he');
   });
 
-  it('does not show or intercept suggestions during IME composition', () => {
+  it('hides an open panel during IME composition and refreshes after compositionend', () => {
     const { input } = setup();
-    input.dispatchEvent(new Event('compositionstart'));
     input.value = 'he';
     input.dispatchEvent(new Event('input'));
-    expect(document.getElementById('term-completion-panel')?.hasAttribute('hidden')).toBe(true);
+    expect(panel().hidden).toBe(false);
+    input.dispatchEvent(new Event('compositionstart'));
+    expect(panel().hidden).toBe(true);
+    const arrow = key(input, 'ArrowUp');
+    expect(arrow.defaultPrevented).toBe(false);
     input.dispatchEvent(new Event('compositionend'));
-    expect(document.getElementById('term-completion-panel')?.hasAttribute('hidden')).toBe(false);
+    expect(panel().hidden).toBe(false);
+  });
+
+  it('Tab reaches fuzzy-only candidates such as hsh -> hash', () => {
+    const { input } = setup([
+      { name: 'hash', description: 'ハッシュ', run: () => {} },
+    ]);
+    input.value = 'hsh';
+    input.dispatchEvent(new Event('input'));
+    expect(panel().hidden).toBe(false);
+    key(input, 'Tab');
+    expect(input.value).toBe('hash');
+  });
+
+  it('shows context candidates for an empty argument token', () => {
+    const { input } = setup([
+      { name: 'choose', description: '選択', complete: () => ['alpha', 'beta'], run: () => {} },
+    ]);
+    input.value = 'choose ';
+    input.dispatchEvent(new Event('input'));
+    expect(panel().hidden).toBe(false);
+    expect(panel().querySelectorAll('[role="option"]').length).toBe(2);
+  });
+
+  it('clears panel rows and completion state after a suggestion is accepted', () => {
+    const { input } = setup();
+    input.value = 'he';
+    input.dispatchEvent(new Event('input'));
+    key(input, 'Tab');
+    expect(panel().hidden).toBe(false);
+    input.dispatchEvent(new Event('compositionstart'));
+    expect(panel().hidden).toBe(true);
+    expect(panel().childElementCount).toBe(0);
+  });
+
+  it('clears completion UI on form submission', () => {
+    const { input, term } = setup();
+    input.value = 'he';
+    input.dispatchEvent(new Event('input'));
+    expect(panel().hidden).toBe(false);
+    term.beforeSubmit();
+    input.value = '';
+    term.refreshGhost();
+    expect(panel().hidden).toBe(true);
+    expect(panel().childElementCount).toBe(0);
+  });
+
+  it('uses unique listbox IDs for separate terminal instances', () => {
+    const first = setup();
+    const firstId = first.input.getAttribute('aria-controls');
+    const second = setup();
+    expect(second.input.getAttribute('aria-controls')).not.toBe(firstId);
+  });
+
+  it('calls a completion provider once per input update', () => {
+    let calls = 0;
+    const { input } = setup([
+      { name: 'files', description: 'files', complete: () => { calls++; return ['file1']; }, run: () => {} },
+    ]);
+    input.value = 'files fi';
+    input.dispatchEvent(new Event('input'));
+    expect(calls).toBe(1);
   });
 });

@@ -1,8 +1,7 @@
 // input.ts — terminal input field (DESIGN.md §3.2 / §5-P2).
-// Ghost-text completion: the top candidate is shown faintly behind the
-// input; → accepts it, Tab / Shift+Tab cycle candidates (inserting each
-// in turn). ↑/↓ navigate history. Candidates come from the registry,
-// which rebuilds them whenever commands or data change.
+// Ghost text shows strict prefix matches; Tab / Shift+Tab cycle ranked
+// candidates. ↑/↓ remain history navigation for the terminal's existing
+// muscle memory. The suggestion list can also be accepted with the pointer.
 
 import type { CompletionCandidate, HistoryLike } from './types';
 import { escapeToken } from './parser';
@@ -14,6 +13,8 @@ export interface TerminalInputOptions {
   history: HistoryLike & { chronological(): Promise<string[]> };
   onSubmit(input: string): void | Promise<void>;
 }
+
+let nextPanelId = 0;
 
 export class TerminalInput {
   private cycleList: CompletionCandidate[] = [];
@@ -27,6 +28,9 @@ export class TerminalInput {
   private suggestionIndex = -1;
   private suggestionPanel: HTMLElement;
   private composing = false;
+  private currentBase = '';
+  private currentPartial = '';
+  private strictCandidates: CompletionCandidate[] = [];
 
   constructor(
     private inputEl: HTMLInputElement,
@@ -35,7 +39,7 @@ export class TerminalInput {
   ) {
     this.suggestionPanel = document.createElement('div');
     this.suggestionPanel.className = 'completion-panel';
-    this.suggestionPanel.id = 'term-completion-panel';
+    this.suggestionPanel.id = 'term-completion-panel-' + (++nextPanelId);
     this.suggestionPanel.hidden = true;
     this.suggestionPanel.setAttribute('role', 'listbox');
     (inputEl.parentElement ?? inputEl).append(this.suggestionPanel);
@@ -44,17 +48,24 @@ export class TerminalInput {
     inputEl.setAttribute('aria-controls', this.suggestionPanel.id);
     inputEl.setAttribute('aria-autocomplete', 'list');
     inputEl.setAttribute('aria-expanded', 'false');
-    inputEl.addEventListener('compositionstart', () => { this.composing = true; });
-    inputEl.addEventListener('compositionend', () => { this.composing = false; this.refreshSuggestions(); });
+    inputEl.addEventListener('compositionstart', () => {
+      this.composing = true;
+      this.clearCompletionState();
+      this.ghostEl.replaceChildren();
+    });
+    inputEl.addEventListener('compositionend', () => {
+      this.composing = false;
+      this.refreshCompletionState();
+    });
     inputEl.addEventListener('input', () => {
-      this.cycleIndex = -1;
-      this.cycleList = [];
-      this.refreshGhost();
-      if (!this.composing) this.refreshSuggestions();
+      if (this.composing) return;
+      this.refreshCompletionState();
     });
     inputEl.addEventListener('keydown', (e) => this.onKeyDown(e));
     void this.reloadHistory();
-    opts.registry.onChange(() => { this.refreshGhost(); this.refreshSuggestions(); });
+    opts.registry.onChange(() => {
+      if (!this.composing) this.refreshCompletionState();
+    });
   }
 
   async reloadHistory(): Promise<void> {
@@ -66,37 +77,28 @@ export class TerminalInput {
     this.historyIndex = null;
   }
 
-  /** Completion candidates for the token currently being typed —
-      command names in command position, context-aware argument
-      candidates (registry.matchInput) in argument positions. */
+  /** Strict prefix candidates used by Ghost Text and exposed to callers. */
   candidates(): CompletionCandidate[] {
-    if (!this.inputEl.value) return [];
-    return this.opts.registry.matchInput(this.inputEl.value).candidates;
+    return this.inputEl.value ? this.strictCandidates : [];
   }
 
-  /** Raw input text before the current token (kept when a candidate
-      is accepted or cycled into place). */
-  private completionBase(): string {
-    return this.opts.registry.matchInput(this.inputEl.value).base;
-  }
-
-  /** Full input text with the ghost candidate in place, or '' . */
+  /** Full input text with the ghost candidate in place, or ''. */
   ghostText(): string {
-    const c = this.cycleIndex >= 0 ? this.cycleList[this.cycleIndex] : this.candidates()[0];
-    if (!c) return '';
-    const value = this.inputEl.value;
-    const full = this.cycleIndex >= 0
-      ? this.cycleBase + c.value
-      : this.completionBase() + c.value;
+    const candidate = this.cycleIndex >= 0
+      ? this.cycleList[this.cycleIndex]
+      : this.strictCandidates[0];
+    if (!candidate) return '';
+    const base = this.cycleIndex >= 0 ? this.cycleBase : this.currentBase;
+    const full = base + escapeToken(candidate.value);
     if (this.cycleIndex >= 0) return full;
-    return full.toLowerCase().startsWith(value.toLowerCase()) ? full : '';
+    return full.toLocaleLowerCase().startsWith(this.inputEl.value.toLocaleLowerCase()) ? full : '';
   }
 
   refreshGhost(): void {
     const ghost = this.ghostText();
     const value = this.inputEl.value;
     this.ghostEl.replaceChildren();
-    if (ghost && ghost.length > value.length && ghost.toLowerCase().startsWith(value.toLowerCase())) {
+    if (ghost && ghost.length > value.length && ghost.toLocaleLowerCase().startsWith(value.toLocaleLowerCase())) {
       const typed = document.createElement('span');
       typed.className = 'ghost-typed';
       typed.textContent = value;
@@ -107,43 +109,56 @@ export class TerminalInput {
     }
   }
 
-  /** Accept the ghost candidate (→ key). */
+  /** Accept the current Ghost Text candidate (→ key). */
   acceptGhost(): void {
-    const c = this.cycleIndex >= 0 ? this.cycleList[this.cycleIndex] : this.candidates()[0];
-    if (!c) return;
-    this.inputEl.value = (this.cycleIndex >= 0 ? this.cycleBase : this.completionBase()) + escapeToken(c.value);
-    this.cycleIndex = -1;
-    this.cycleList = [];
+    const candidate = this.cycleIndex >= 0
+      ? this.cycleList[this.cycleIndex]
+      : this.strictCandidates[0];
+    if (!candidate) return;
+    const base = this.cycleIndex >= 0 ? this.cycleBase : this.currentBase;
+    this.inputEl.value = base + escapeToken(candidate.value);
+    this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
+    this.clearCompletionState();
     this.refreshGhost();
-    this.closeSuggestions();
   }
 
-  /** Cycle candidates with Tab / Shift+Tab, inserting each in turn.
-      Only the current token is replaced; everything before it (the
-      cycle base: command + earlier args) is preserved. */
+  /** Cycle the ranked candidate snapshot without re-running providers. */
   cycle(dir: 1 | -1): void {
     if (this.cycleIndex < 0) {
-      const list = this.candidates();
-      if (list.length === 0) return;
-      this.cycleList = list;
-      this.cycleBase = this.completionBase();
-      this.cycleIndex = dir === 1 ? 0 : list.length - 1;
+      if (this.suggestionItems.length === 0) return;
+      this.cycleList = this.suggestionItems;
+      this.cycleBase = this.currentBase;
+      this.cycleIndex = dir === 1 ? 0 : this.cycleList.length - 1;
     } else {
       this.cycleIndex = (this.cycleIndex + dir + this.cycleList.length) % this.cycleList.length;
     }
     this.inputEl.value = this.cycleBase + escapeToken(this.cycleList[this.cycleIndex].value);
+    this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
+    this.suggestionIndex = this.cycleIndex;
+    this.renderSuggestions();
     this.refreshGhost();
-    this.refreshSuggestions();
   }
 
-  private refreshSuggestions(): void {
+  private refreshCompletionState(): void {
     const { base, partial, candidates } = this.opts.registry.suggestInput(this.inputEl.value);
+    this.currentBase = base;
+    this.currentPartial = partial;
+    this.strictCandidates = partial
+      ? candidates.filter((candidate) => {
+          const value = candidate.value.normalize('NFKC').toLocaleLowerCase();
+          const prefix = partial.normalize('NFKC').toLocaleLowerCase();
+          return value.startsWith(prefix) && value !== prefix;
+        })
+      : [];
     this.suggestionItems = rankCompletions(candidates, partial, 8);
+    this.cycleList = [];
+    this.cycleIndex = -1;
     this.suggestionIndex = -1;
-    this.renderSuggestions(base);
+    this.renderSuggestions();
+    this.refreshGhost();
   }
 
-  private renderSuggestions(base: string): void {
+  private renderSuggestions(): void {
     const items = this.suggestionItems;
     this.suggestionPanel.replaceChildren();
     if (this.composing || !this.inputEl.value.trim() || items.length === 0) {
@@ -156,7 +171,7 @@ export class TerminalInput {
     items.forEach((item, index) => {
       const row = document.createElement('div');
       row.className = 'completion-item';
-      row.id = `term-completion-${index}`;
+      row.id = this.suggestionPanel.id + '-option-' + index;
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(index === this.suggestionIndex));
       if (index === this.suggestionIndex) row.classList.add('is-active');
@@ -165,54 +180,53 @@ export class TerminalInput {
       value.textContent = item.value;
       const meta = document.createElement('span');
       meta.className = 'completion-meta';
-      meta.textContent = `${item.kind.toUpperCase()}${item.label && item.label !== item.value ? ` · ${item.label}` : ''}`;
+      meta.textContent = item.kind.toUpperCase() + (item.label && item.label !== item.value ? ' · ' + item.label : '');
       row.append(value, meta);
       row.addEventListener('mousedown', (event) => event.preventDefault());
-      row.addEventListener('click', () => this.acceptSuggestion(index, base));
+      row.addEventListener('click', () => this.acceptSuggestion(index));
       fragment.append(row);
     });
     this.suggestionPanel.append(fragment);
     this.suggestionPanel.hidden = false;
     this.inputEl.setAttribute('aria-expanded', 'true');
-    if (this.suggestionIndex >= 0) this.inputEl.setAttribute('aria-activedescendant', `term-completion-${this.suggestionIndex}`);
-    else this.inputEl.removeAttribute('aria-activedescendant');
+    if (this.suggestionIndex >= 0) {
+      this.inputEl.setAttribute('aria-activedescendant', this.suggestionPanel.id + '-option-' + this.suggestionIndex);
+    } else {
+      this.inputEl.removeAttribute('aria-activedescendant');
+    }
   }
 
-  private moveSuggestion(dir: 1 | -1): void {
-    if (this.suggestionItems.length === 0) return;
-    const count = this.suggestionItems.length;
-    this.suggestionIndex = this.suggestionIndex < 0
-      ? (dir === 1 ? 0 : count - 1)
-      : (this.suggestionIndex + dir + count) % count;
-    this.renderSuggestions(this.opts.registry.suggestInput(this.inputEl.value).base);
-  }
-
-  private acceptSuggestion(index = this.suggestionIndex, base?: string): void {
+  private acceptSuggestion(index: number): void {
     const item = this.suggestionItems[index];
     if (!item) return;
-    const prefix = base ?? this.opts.registry.suggestInput(this.inputEl.value).base;
-    this.inputEl.value = prefix + escapeToken(item.value);
+    this.inputEl.value = this.currentBase + escapeToken(item.value);
     this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
-    this.suggestionPanel.hidden = true;
-    this.inputEl.setAttribute('aria-expanded', 'false');
-    this.inputEl.removeAttribute('aria-activedescendant');
-    this.suggestionIndex = -1;
-    this.cycleIndex = -1;
-    this.cycleList = [];
+    this.clearCompletionState();
     this.refreshGhost();
+    // Preserve the input event for any other consumers of the terminal field.
     this.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-    this.closeSuggestions();
+    this.clearCompletionState();
   }
 
-  private closeSuggestions(): void {
+  private hideSuggestions(): void {
     this.suggestionPanel.hidden = true;
+    this.suggestionPanel.replaceChildren();
     this.inputEl.setAttribute('aria-expanded', 'false');
     this.inputEl.removeAttribute('aria-activedescendant');
     this.suggestionIndex = -1;
+  }
+
+  private clearCompletionState(): void {
+    this.hideSuggestions();
+    this.suggestionItems = [];
+    this.strictCandidates = [];
+    this.cycleList = [];
+    this.cycleIndex = -1;
+    this.currentBase = '';
+    this.currentPartial = '';
   }
 
   private navigateHistory(dir: 1 | -1): void {
-    this.closeSuggestions();
     if (this.historyItems.length === 0) return;
     if (this.historyIndex === null) {
       if (dir === 1) return;
@@ -228,22 +242,21 @@ export class TerminalInput {
     } else {
       this.inputEl.value = this.historyItems[this.historyIndex];
     }
-    this.cycleIndex = -1;
-    this.cycleList = [];
-    this.refreshGhost();
+    this.refreshCompletionState();
+  }
+
+  /** Clear transient completion state when a command is submitted. */
+  beforeSubmit(): void {
+    this.clearCompletionState();
+    this.ghostEl.replaceChildren();
+    this.historyIndex = null;
   }
 
   private onKeyDown(e: KeyboardEvent): void {
     if (this.composing || e.isComposing) return;
     if (e.key === 'Escape' && !this.suggestionPanel.hidden) {
       e.preventDefault();
-      this.closeSuggestions();
-    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !this.suggestionPanel.hidden) {
-      e.preventDefault();
-      this.moveSuggestion(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Tab' && !this.suggestionPanel.hidden && this.suggestionIndex >= 0) {
-      e.preventDefault();
-      this.acceptSuggestion();
+      this.hideSuggestions();
     } else if (e.key === 'Tab') {
       e.preventDefault();
       this.cycle(e.shiftKey ? -1 : 1);
@@ -261,20 +274,17 @@ export class TerminalInput {
       e.preventDefault();
       this.navigateHistory(1);
     } else if (e.key === 'Enter') {
-      this.closeSuggestions();
-      this.cycleIndex = -1;
-      this.cycleList = [];
-      this.historyIndex = null;
+      this.beforeSubmit();
     }
   }
 
   async afterSubmit(): Promise<void> {
     await this.reloadHistory();
-    this.refreshGhost();
+    this.refreshCompletionState();
   }
 }
 
-/** `/` focuses the terminal input (inherited muscle memory, §5-P2). */
+/** '/' focuses the terminal input (inherited muscle memory, §5-P2). */
 export function installSlashFocus(inputEl: HTMLInputElement): () => void {
   const handler = (e: KeyboardEvent) => {
     if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;

@@ -107,9 +107,11 @@ export class CommandRegistry {
   private collectInputCandidates(value: string, includeFuzzy: boolean): { base: string; candidates: CompletionCandidate[] } {
     const { base, partial, completed } = splitCurrentToken(value);
     if (completed.length === 0) {
-      if (!partial) return { base, candidates: [] };
-      const p = partial.toLocaleLowerCase();
-      const pool = this.candidates.filter((c) => c.value.toLocaleLowerCase() !== p);
+      if (!partial) {
+        return { base, candidates: includeFuzzy && value.trim() ? this.candidates : [] };
+      }
+      const p = partial.normalize('NFKC').toLocaleLowerCase();
+      const pool = this.candidates.filter((c) => c.value.normalize('NFKC').toLocaleLowerCase() !== p);
       return { base, candidates: includeFuzzy ? pool : this.match(partial) };
     }
     const def = this.find(completed[0]);
@@ -133,10 +135,12 @@ export class CommandRegistry {
       const cand: CompletionCandidate = typeof c === 'string'
         ? { value: c, kind: 'arg', label: c }
         : c;
-      if (!includeFuzzy && !cand.value.toLowerCase().startsWith(p)) continue;
+      const normalizedValue = cand.value.normalize('NFKC').toLocaleLowerCase();
+      const normalizedPartial = partial.normalize('NFKC').toLocaleLowerCase();
+      if (!includeFuzzy && !normalizedValue.startsWith(normalizedPartial)) continue;
       // Keep shorter values when fuzzy matching can hit their label or
       // keywords; only suppress a candidate when its value is already exact.
-      if (p && cand.value.toLocaleLowerCase() === p) continue;
+      if (normalizedPartial && normalizedValue === normalizedPartial) continue;
       out.push({ ...cand, keywords: cand.keywords ?? def.completion?.keywords, priority: cand.priority ?? def.completion?.priority });
     }
     return { base, candidates: out };

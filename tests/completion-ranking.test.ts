@@ -3,11 +3,11 @@ import { rankCompletions } from '../src/terminal/completion';
 import type { CompletionCandidate } from '../src/terminal/types';
 
 const candidates: CompletionCandidate[] = [
-  { value: 'theme', kind: 'command', label: '外観を変更' },
-  { value: 'hash', kind: 'command', label: 'ハッシュ値を計算' },
-  { value: 'help', kind: 'command', label: 'ヘルプ・使い方' },
-  { value: 'calc', kind: 'command', label: '計算' },
-  { value: 'history', kind: 'command', label: '入力履歴' },
+  { value: 'theme', kind: 'command', label: '外観を変更', keywords: ['テーマ', '色', '外観'] },
+  { value: 'hash', kind: 'command', label: 'ハッシュ値を計算', keywords: ['ハッシュ', 'チェックサム', 'sha'] },
+  { value: 'help', kind: 'command', label: 'ヘルプ・使い方', keywords: ['ヘルプ', '使い方', '一覧'] },
+  { value: 'calc', kind: 'command', label: '計算', keywords: ['計算', '電卓', '数式', 'calculator'] },
+  { value: 'history', kind: 'command', label: '入力履歴', keywords: ['履歴', '過去の入力'] },
 ];
 
 describe('rankCompletions', () => {
