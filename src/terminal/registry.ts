@@ -134,7 +134,9 @@ export class CommandRegistry {
         ? { value: c, kind: 'arg', label: c }
         : c;
       if (!includeFuzzy && !cand.value.toLowerCase().startsWith(p)) continue;
-      if (p && cand.value.length <= partial.length) continue;
+      // Keep shorter values when fuzzy matching can hit their label or
+      // keywords; only suppress a candidate when its value is already exact.
+      if (p && cand.value.toLocaleLowerCase() === p) continue;
       out.push({ ...cand, keywords: cand.keywords ?? def.completion?.keywords, priority: cand.priority ?? def.completion?.priority });
     }
     return { base, candidates: out };
