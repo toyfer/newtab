@@ -65,3 +65,11 @@ export function parse(input: string): ParsedInput {
     args: tokens.slice(1),
   };
 }
+
+
+/** Escape a token for insertion into an unquoted command line. The parser
+ * treats a backslash outside quotes as escaping the next character, so
+ * whitespace and syntax characters remain part of one argument. */
+export function escapeToken(value: string): string {
+  return value.replace(/[\\\s"']/g, (ch) => String.fromCharCode(92) + ch);
+}

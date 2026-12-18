@@ -47,6 +47,7 @@ const SUBS = ['check', 'count', 'sum', 'avg', 'dup'];
 const csv: CommandDef = {
   name: 'csv',
   description: 'CSV の構造検査・集計・重複検出',
+  completion: { keywords: ["表","データ","カンマ区切り"] },
   usage: `csv [check] '<data>|<file>' | csv count '<data>|<file>' | csv sum|avg <列名|番号> '<data>|<file>' | csv dup [列名|番号] '<data>|<file>' — データの代わりに保存済みファイル名も可（例: csv check budget.csv）。${MULTILINE_HINT}`,
   complete: (c) => {
     const sub = (c.args[0] ?? '').toLowerCase();

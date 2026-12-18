@@ -222,6 +222,7 @@ form?.addEventListener('submit', (e) => {
   const value = input.value;
   if (!value.trim()) return;
   output.echo(value);
+  termInput?.beforeSubmit();
   input.value = '';
   termInput?.refreshGhost();
   void (async () => {

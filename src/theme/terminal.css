@@ -723,3 +723,48 @@ body {
 .pane-terminal { border: none; border-radius: 0; background: transparent; }
 .side-pane { border: none; border-bottom: 1px solid var(--term-line); border-radius: 0; background: transparent; }
 .side-pane:last-child { border-bottom: 0; }
+
+
+/* Ranked terminal completion suggestions */
+.term-input-wrap { position: relative; }
+.completion-panel {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 7px);
+  max-height: min(360px, 55vh);
+  overflow-y: auto;
+  border: 1px solid var(--term-border);
+  border-radius: 4px;
+  background: var(--term-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  padding: 3px;
+}
+.completion-panel[hidden] { display: none; }
+.completion-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--term-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.completion-item:hover, .completion-item.is-active {
+  background: var(--term-surface-2);
+  color: var(--term-accent);
+}
+.completion-value { font-family: var(--term-font); overflow-wrap: anywhere; }
+.completion-meta { color: var(--term-muted); font-size: 10px; text-align: right; }
+@media (max-width: 600px) {
+  .completion-panel { max-height: 45vh; }
+  .completion-item { padding: 9px; }
+  .completion-meta { max-width: 48%; }
+}

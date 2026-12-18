@@ -121,6 +121,7 @@ function rateArg(s: string | undefined): number {
 const calc: CommandDef = {
   name: 'calc',
   description: '計算（四則演算・消費税・割合）。eval 不使用の安全なパーサー',
+  completion: { keywords: ["計算","電卓","数式","calculator"] },
   usage: 'calc <式> | calc tax-in <金額> [10|8] | calc tax-out <金額> [10|8] | calc percent <値> <％> | calc ratio <部分> <全体>',
   run(_ctx, args) {
     try {

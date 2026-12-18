@@ -94,9 +94,25 @@ export class CommandRegistry {
    * by the current partial token.
    */
   matchInput(value: string): { base: string; candidates: CompletionCandidate[] } {
+    return this.collectInputCandidates(value, false);
+  }
+
+  /** Full candidate pool for ranked, fuzzy suggestion UI. */
+  suggestInput(value: string): { base: string; partial: string; candidates: CompletionCandidate[] } {
+    const result = this.collectInputCandidates(value, true);
+    const { partial } = splitCurrentToken(value);
+    return { ...result, partial };
+  }
+
+  private collectInputCandidates(value: string, includeFuzzy: boolean): { base: string; candidates: CompletionCandidate[] } {
     const { base, partial, completed } = splitCurrentToken(value);
     if (completed.length === 0) {
-      return { base, candidates: partial ? this.match(partial) : [] };
+      if (!partial) {
+        return { base, candidates: includeFuzzy && value.trim() ? this.candidates : [] };
+      }
+      const p = partial.normalize('NFKC').toLocaleLowerCase();
+      const pool = this.candidates.filter((c) => c.value.normalize('NFKC').toLocaleLowerCase() !== p);
+      return { base, candidates: includeFuzzy ? pool : this.match(partial) };
     }
     const def = this.find(completed[0]);
     if (!def?.complete) return { base, candidates: [] };
@@ -113,15 +129,18 @@ export class CommandRegistry {
     } catch {
       return { base, candidates: [] };
     }
-    const p = partial.toLowerCase();
     const out: CompletionCandidate[] = [];
     for (const c of provided) {
       const cand: CompletionCandidate = typeof c === 'string'
         ? { value: c, kind: 'arg', label: c }
         : c;
-      if (!cand.value.toLowerCase().startsWith(p)) continue;
-      if (p && cand.value.length <= partial.length) continue;
-      out.push(cand);
+      const normalizedValue = cand.value.normalize('NFKC').toLocaleLowerCase();
+      const normalizedPartial = partial.normalize('NFKC').toLocaleLowerCase();
+      if (!includeFuzzy && !normalizedValue.startsWith(normalizedPartial)) continue;
+      // Keep shorter values when fuzzy matching can hit their label or
+      // keywords; only suppress a candidate when its value is already exact.
+      if (normalizedPartial && normalizedValue === normalizedPartial) continue;
+      out.push({ ...cand, keywords: cand.keywords ?? def.completion?.keywords, priority: cand.priority ?? def.completion?.priority });
     }
     return { base, candidates: out };
   }
@@ -144,8 +163,8 @@ export class CommandRegistry {
     const out: CompletionCandidate[] = [];
     for (const d of this.commands.values()) {
       const label = d.userDefined ? `[user] ${d.description}` : d.description;
-      out.push({ value: d.name, kind: 'command', label });
-      for (const a of d.aliases ?? []) out.push({ value: a, kind: 'command', label });
+      out.push({ value: d.name, kind: 'command', label, keywords: d.completion?.keywords, priority: d.completion?.priority });
+      for (const a of d.aliases ?? []) out.push({ value: a, kind: 'command', label, keywords: d.completion?.keywords, priority: d.completion?.priority });
     }
     for (const b of this.data.bangs) {
       out.push({ value: `!${b.key}`, kind: 'bang', label: `!${b.key}` });

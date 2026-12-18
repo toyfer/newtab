@@ -126,6 +126,7 @@ export function diffJson(a: unknown, b: unknown, path: string, out: string[]): v
 const json: CommandDef = {
   name: 'json',
   description: 'JSON の整形・検証・比較',
+  completion: { keywords: ["json","データ","整形"] },
   usage: `json [format] '<json>|<file>' | json validate '<json>|<file>' | json compare '<json1>|<file1>' '<json2>|<file2>' — 保存済みファイル名も可。${MULTILINE_HINT}`,
   complete: (c) => (c.argIndex === 0 ? ['format', 'validate', 'compare', ...fileCandidates(c)] : fileCandidates(c)),
   async run(_ctx, args) {

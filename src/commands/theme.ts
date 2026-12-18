@@ -19,6 +19,7 @@ const theme: CommandDef = {
   complete: (c) => (c.argIndex === 0 ? [...LEGACY, ...PRESETS.map((p) => p.id)] : []),
   name: 'theme',
   description: 'テーマを表示・切り替え（従来モード＋名前付きプリセット）',
+  completion: { keywords: ["テーマ","色","外観"] },
   usage: 'theme [light|dark|system|ayu|ayu-mirage|github|vscode]',
   run(_ctx, args) {
     const next = args[0]?.toLowerCase();

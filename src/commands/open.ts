@@ -5,6 +5,7 @@ import { linkCandidates } from './_complete';
 const open: CommandDef = {
   name: 'open',
   description: 'リンク名または URL を開く',
+  completion: { keywords: ["開く","ブックマーク","リンク"] },
   usage: 'open <link-name|url>',
   complete: (c) => linkCandidates(c),
   run(ctx, args) {
