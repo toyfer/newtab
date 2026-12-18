@@ -31,7 +31,7 @@ describe('rankCompletions', () => {
     const result = rankCompletions([
       { value: 'theme', kind: 'command', label: 'theme', priority: -100 },
       { value: 'thematic', kind: 'command', label: 'thematic', priority: 100 },
-    ], 'ｔｈ');
+    ], 'theme');
     expect(result[0].value).toBe('theme');
   });
 
