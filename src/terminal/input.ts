@@ -30,6 +30,7 @@ export class TerminalInput {
   private composing = false;
   private currentBase = '';
   private strictCandidates: CompletionCandidate[] = [];
+  private cachedInputValue = '';
 
   constructor(
     private inputEl: HTMLInputElement,
@@ -78,6 +79,11 @@ export class TerminalInput {
 
   /** Strict prefix candidates used by Ghost Text and exposed to callers. */
   candidates(): CompletionCandidate[] {
+    // Keep the public query method compatible with callers that update the
+    // input value directly instead of dispatching an input event.
+    if (!this.composing && this.cachedInputValue !== this.inputEl.value) {
+      this.refreshCompletionState();
+    }
     return this.inputEl.value ? this.strictCandidates : [];
   }
 
@@ -140,6 +146,7 @@ export class TerminalInput {
 
   private refreshCompletionState(): void {
     const { base, partial, candidates } = this.opts.registry.suggestInput(this.inputEl.value);
+    this.cachedInputValue = this.inputEl.value;
     this.currentBase = base;
     this.strictCandidates = partial
       ? candidates.filter((candidate) => {
@@ -221,6 +228,7 @@ export class TerminalInput {
     this.cycleList = [];
     this.cycleIndex = -1;
     this.currentBase = '';
+    this.cachedInputValue = this.inputEl.value;
     this.ghostEl.replaceChildren();
   }
 
