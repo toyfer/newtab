@@ -5,6 +5,7 @@
 // which rebuilds them whenever commands or data change.
 
 import type { CompletionCandidate, HistoryLike } from './types';
+import { escapeToken } from './parser';
 import { rankCompletions, type RankedCompletion } from './completion';
 import type { CommandRegistry } from './registry';
 
@@ -38,6 +39,8 @@ export class TerminalInput {
     this.suggestionPanel.hidden = true;
     this.suggestionPanel.setAttribute('role', 'listbox');
     (inputEl.parentElement ?? inputEl).append(this.suggestionPanel);
+    inputEl.setAttribute('role', 'combobox');
+    inputEl.setAttribute('aria-haspopup', 'listbox');
     inputEl.setAttribute('aria-controls', this.suggestionPanel.id);
     inputEl.setAttribute('aria-autocomplete', 'list');
     inputEl.setAttribute('aria-expanded', 'false');
@@ -108,7 +111,7 @@ export class TerminalInput {
   acceptGhost(): void {
     const c = this.cycleIndex >= 0 ? this.cycleList[this.cycleIndex] : this.candidates()[0];
     if (!c) return;
-    this.inputEl.value = (this.cycleIndex >= 0 ? this.cycleBase : this.completionBase()) + c.value;
+    this.inputEl.value = (this.cycleIndex >= 0 ? this.cycleBase : this.completionBase()) + escapeToken(c.value);
     this.cycleIndex = -1;
     this.cycleList = [];
     this.refreshGhost();
@@ -128,7 +131,7 @@ export class TerminalInput {
     } else {
       this.cycleIndex = (this.cycleIndex + dir + this.cycleList.length) % this.cycleList.length;
     }
-    this.inputEl.value = this.cycleBase + this.cycleList[this.cycleIndex].value;
+    this.inputEl.value = this.cycleBase + escapeToken(this.cycleList[this.cycleIndex].value);
     this.refreshGhost();
     this.refreshSuggestions();
   }
@@ -151,8 +154,7 @@ export class TerminalInput {
     }
     const fragment = document.createDocumentFragment();
     items.forEach((item, index) => {
-      const row = document.createElement('button');
-      row.type = 'button';
+      const row = document.createElement('div');
       row.className = 'completion-item';
       row.id = `term-completion-${index}`;
       row.setAttribute('role', 'option');
@@ -189,7 +191,7 @@ export class TerminalInput {
     const item = this.suggestionItems[index];
     if (!item) return;
     const prefix = base ?? this.opts.registry.suggestInput(this.inputEl.value).base;
-    this.inputEl.value = prefix + item.value;
+    this.inputEl.value = prefix + escapeToken(item.value);
     this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
     this.suggestionPanel.hidden = true;
     this.inputEl.setAttribute('aria-expanded', 'false');
