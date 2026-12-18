@@ -96,6 +96,8 @@ export interface CommandDef {
   usage?: string;
   /** P5: true for user-defined commands (marked distinctly in help/list/completion). */
   userDefined?: boolean;
+  /** Optional discovery metadata for fuzzy completion. */
+  completion?: { keywords?: string[]; priority?: number };
   /** Context-aware argument completion: candidates for the argument at
       ctx.argIndex. Plain strings are accepted (kind 'arg'); return
       CompletionCandidate[] when a specific kind (file / link) applies.
@@ -117,4 +119,7 @@ export interface CompletionCandidate {
   kind: CompletionKind;
   /** Human label shown in help/hints. */
   label: string;
+  /** Search terms and tie-break priority for contextual suggestions. */
+  keywords?: string[];
+  priority?: number;
 }

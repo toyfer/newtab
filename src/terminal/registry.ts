@@ -94,9 +94,23 @@ export class CommandRegistry {
    * by the current partial token.
    */
   matchInput(value: string): { base: string; candidates: CompletionCandidate[] } {
+    return this.collectInputCandidates(value, false);
+  }
+
+  /** Full candidate pool for ranked, fuzzy suggestion UI. */
+  suggestInput(value: string): { base: string; partial: string; candidates: CompletionCandidate[] } {
+    const result = this.collectInputCandidates(value, true);
+    const { partial } = splitCurrentToken(value);
+    return { ...result, partial };
+  }
+
+  private collectInputCandidates(value: string, includeFuzzy: boolean): { base: string; candidates: CompletionCandidate[] } {
     const { base, partial, completed } = splitCurrentToken(value);
     if (completed.length === 0) {
-      return { base, candidates: partial ? this.match(partial) : [] };
+      if (!partial) return { base, candidates: [] };
+      const p = partial.toLocaleLowerCase();
+      const pool = this.candidates.filter((c) => c.value.toLocaleLowerCase() !== p);
+      return { base, candidates: includeFuzzy ? pool : this.match(partial) };
     }
     const def = this.find(completed[0]);
     if (!def?.complete) return { base, candidates: [] };
@@ -119,9 +133,9 @@ export class CommandRegistry {
       const cand: CompletionCandidate = typeof c === 'string'
         ? { value: c, kind: 'arg', label: c }
         : c;
-      if (!cand.value.toLowerCase().startsWith(p)) continue;
+      if (!includeFuzzy && !cand.value.toLowerCase().startsWith(p)) continue;
       if (p && cand.value.length <= partial.length) continue;
-      out.push(cand);
+      out.push({ ...cand, keywords: cand.keywords ?? def.completion?.keywords, priority: cand.priority ?? def.completion?.priority });
     }
     return { base, candidates: out };
   }

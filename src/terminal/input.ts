@@ -5,6 +5,7 @@
 // which rebuilds them whenever commands or data change.
 
 import type { CompletionCandidate, HistoryLike } from './types';
+import { rankCompletions, type RankedCompletion } from './completion';
 import type { CommandRegistry } from './registry';
 
 export interface TerminalInputOptions {
@@ -21,20 +22,36 @@ export class TerminalInput {
   private historyItems: string[] = [];
   private historyIndex: number | null = null;
   private draft = '';
+  private suggestionItems: RankedCompletion[] = [];
+  private suggestionIndex = -1;
+  private suggestionPanel: HTMLElement;
+  private composing = false;
 
   constructor(
     private inputEl: HTMLInputElement,
     private ghostEl: HTMLElement,
     private opts: TerminalInputOptions,
   ) {
+    this.suggestionPanel = document.createElement('div');
+    this.suggestionPanel.className = 'completion-panel';
+    this.suggestionPanel.id = 'term-completion-panel';
+    this.suggestionPanel.hidden = true;
+    this.suggestionPanel.setAttribute('role', 'listbox');
+    (inputEl.parentElement ?? inputEl).append(this.suggestionPanel);
+    inputEl.setAttribute('aria-controls', this.suggestionPanel.id);
+    inputEl.setAttribute('aria-autocomplete', 'list');
+    inputEl.setAttribute('aria-expanded', 'false');
+    inputEl.addEventListener('compositionstart', () => { this.composing = true; });
+    inputEl.addEventListener('compositionend', () => { this.composing = false; this.refreshSuggestions(); });
     inputEl.addEventListener('input', () => {
       this.cycleIndex = -1;
       this.cycleList = [];
       this.refreshGhost();
+      if (!this.composing) this.refreshSuggestions();
     });
     inputEl.addEventListener('keydown', (e) => this.onKeyDown(e));
     void this.reloadHistory();
-    opts.registry.onChange(() => this.refreshGhost());
+    opts.registry.onChange(() => { this.refreshGhost(); this.refreshSuggestions(); });
   }
 
   async reloadHistory(): Promise<void> {
@@ -95,6 +112,7 @@ export class TerminalInput {
     this.cycleIndex = -1;
     this.cycleList = [];
     this.refreshGhost();
+    this.closeSuggestions();
   }
 
   /** Cycle candidates with Tab / Shift+Tab, inserting each in turn.
@@ -112,9 +130,87 @@ export class TerminalInput {
     }
     this.inputEl.value = this.cycleBase + this.cycleList[this.cycleIndex].value;
     this.refreshGhost();
+    this.refreshSuggestions();
+  }
+
+  private refreshSuggestions(): void {
+    const { base, partial, candidates } = this.opts.registry.suggestInput(this.inputEl.value);
+    this.suggestionItems = rankCompletions(candidates, partial, 8);
+    this.suggestionIndex = -1;
+    this.renderSuggestions(base);
+  }
+
+  private renderSuggestions(base: string): void {
+    const items = this.suggestionItems;
+    this.suggestionPanel.replaceChildren();
+    if (this.composing || !this.inputEl.value.trim() || items.length === 0) {
+      this.suggestionPanel.hidden = true;
+      this.inputEl.setAttribute('aria-expanded', 'false');
+      this.inputEl.removeAttribute('aria-activedescendant');
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    items.forEach((item, index) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'completion-item';
+      row.id = `term-completion-${index}`;
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(index === this.suggestionIndex));
+      if (index === this.suggestionIndex) row.classList.add('is-active');
+      const value = document.createElement('span');
+      value.className = 'completion-value';
+      value.textContent = item.value;
+      const meta = document.createElement('span');
+      meta.className = 'completion-meta';
+      meta.textContent = `${item.kind.toUpperCase()}${item.label && item.label !== item.value ? ` · ${item.label}` : ''}`;
+      row.append(value, meta);
+      row.addEventListener('mousedown', (event) => event.preventDefault());
+      row.addEventListener('click', () => this.acceptSuggestion(index, base));
+      fragment.append(row);
+    });
+    this.suggestionPanel.append(fragment);
+    this.suggestionPanel.hidden = false;
+    this.inputEl.setAttribute('aria-expanded', 'true');
+    if (this.suggestionIndex >= 0) this.inputEl.setAttribute('aria-activedescendant', `term-completion-${this.suggestionIndex}`);
+    else this.inputEl.removeAttribute('aria-activedescendant');
+  }
+
+  private moveSuggestion(dir: 1 | -1): void {
+    if (this.suggestionItems.length === 0) return;
+    const count = this.suggestionItems.length;
+    this.suggestionIndex = this.suggestionIndex < 0
+      ? (dir === 1 ? 0 : count - 1)
+      : (this.suggestionIndex + dir + count) % count;
+    this.renderSuggestions(this.opts.registry.suggestInput(this.inputEl.value).base);
+  }
+
+  private acceptSuggestion(index = this.suggestionIndex, base?: string): void {
+    const item = this.suggestionItems[index];
+    if (!item) return;
+    const prefix = base ?? this.opts.registry.suggestInput(this.inputEl.value).base;
+    this.inputEl.value = prefix + item.value;
+    this.inputEl.setSelectionRange(this.inputEl.value.length, this.inputEl.value.length);
+    this.suggestionPanel.hidden = true;
+    this.inputEl.setAttribute('aria-expanded', 'false');
+    this.inputEl.removeAttribute('aria-activedescendant');
+    this.suggestionIndex = -1;
+    this.cycleIndex = -1;
+    this.cycleList = [];
+    this.refreshGhost();
+    this.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    this.closeSuggestions();
+  }
+
+  private closeSuggestions(): void {
+    this.suggestionPanel.hidden = true;
+    this.inputEl.setAttribute('aria-expanded', 'false');
+    this.inputEl.removeAttribute('aria-activedescendant');
+    this.suggestionIndex = -1;
   }
 
   private navigateHistory(dir: 1 | -1): void {
+    this.closeSuggestions();
     if (this.historyItems.length === 0) return;
     if (this.historyIndex === null) {
       if (dir === 1) return;
@@ -136,7 +232,17 @@ export class TerminalInput {
   }
 
   private onKeyDown(e: KeyboardEvent): void {
-    if (e.key === 'Tab') {
+    if (this.composing || e.isComposing) return;
+    if (e.key === 'Escape' && !this.suggestionPanel.hidden) {
+      e.preventDefault();
+      this.closeSuggestions();
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !this.suggestionPanel.hidden) {
+      e.preventDefault();
+      this.moveSuggestion(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Tab' && !this.suggestionPanel.hidden && this.suggestionIndex >= 0) {
+      e.preventDefault();
+      this.acceptSuggestion();
+    } else if (e.key === 'Tab') {
       e.preventDefault();
       this.cycle(e.shiftKey ? -1 : 1);
     } else if (e.key === 'ArrowRight') {
@@ -153,6 +259,7 @@ export class TerminalInput {
       e.preventDefault();
       this.navigateHistory(1);
     } else if (e.key === 'Enter') {
+      this.closeSuggestions();
       this.cycleIndex = -1;
       this.cycleList = [];
       this.historyIndex = null;
