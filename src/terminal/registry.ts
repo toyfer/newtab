@@ -158,8 +158,8 @@ export class CommandRegistry {
     const out: CompletionCandidate[] = [];
     for (const d of this.commands.values()) {
       const label = d.userDefined ? `[user] ${d.description}` : d.description;
-      out.push({ value: d.name, kind: 'command', label });
-      for (const a of d.aliases ?? []) out.push({ value: a, kind: 'command', label });
+      out.push({ value: d.name, kind: 'command', label, keywords: d.completion?.keywords, priority: d.completion?.priority });
+      for (const a of d.aliases ?? []) out.push({ value: a, kind: 'command', label, keywords: d.completion?.keywords, priority: d.completion?.priority });
     }
     for (const b of this.data.bangs) {
       out.push({ value: `!${b.key}`, kind: 'bang', label: `!${b.key}` });
