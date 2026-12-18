@@ -65,6 +65,7 @@ export function todayLocal(now: Date = new Date()): Date {
 const date: CommandDef = {
   name: 'date',
   description: '日付の差・営業日計算（土日のみ除外、祝日は対象外）',
+  completion: { keywords: ["日付","時刻","日時"] },
   usage: 'date diff <日付> <日付> | date biz <日付> <日付> | date add <日付> <日数> | date bizadd <日付> <営業日数> — 営業日は土日のみ除外（日本の祝日は未対応）',
   run(_ctx, args) {
     try {

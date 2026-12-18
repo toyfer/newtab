@@ -61,6 +61,7 @@ const ALGOS: Record<string, string> = {
 const hash: CommandDef = {
   name: 'hash',
   description: 'テキストのハッシュ（SHA-256 既定、Web Crypto）',
+  completion: { keywords: ["ハッシュ","チェックサム","sha"] },
   usage: "hash [sha1|sha256|sha384|sha512] '<text>'（改行は \\n と書く）",
   complete: (c) => (c.argIndex === 0 ? ['sha1', 'sha256', 'sha384', 'sha512', ...fileCandidates(c)] : fileCandidates(c)),
   async run(_ctx, args) {

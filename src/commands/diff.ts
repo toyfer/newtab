@@ -29,6 +29,7 @@ export function diffLines(aText: string, bText: string): string[] {
 const diff: CommandDef = {
   name: 'diff',
   description: '2つのテキストの行ベース diff（パネル表示）',
+  completion: { keywords: ["比較","差分"] },
   usage: `diff '<text1>' '<text2>' — ${MULTILINE_HINT}`,
   complete: (c) => fileCandidates(c),
   async run(_ctx, args) {

@@ -3,6 +3,7 @@ import type { CommandDef } from '../terminal/types';
 const history: CommandDef = {
   name: 'history',
   description: 'コマンド履歴の一覧・消去',
+  completion: { keywords: ["履歴","過去の入力"] },
   usage: 'history [clear]',
   async run(ctx, args) {
     if (args[0]?.toLowerCase() === 'clear') {
