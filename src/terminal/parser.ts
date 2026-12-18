@@ -71,5 +71,5 @@ export function parse(input: string): ParsedInput {
  * treats a backslash outside quotes as escaping the next character, so
  * whitespace and syntax characters remain part of one argument. */
 export function escapeToken(value: string): string {
-  return value.replace(/[\\\s"']/g, (ch) => \`\\\${ch}\`);
+  return value.replace(/[\\\s"']/g, (ch) => String.fromCharCode(92) + ch);
 }
