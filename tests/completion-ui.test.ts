@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/terminal/registry';
 import { TerminalInput } from '../src/terminal/input';
 import { MemoryHistoryStore } from '../src/terminal/history';
+import type { CommandDef } from '../src/terminal/types';
 
-function setup(defs = [
+function setup(defs: CommandDef[] = [
   { name: 'help', description: 'ヘルプ', run: () => {} },
   { name: 'hello', description: '挨拶', run: () => {} },
 ]) {

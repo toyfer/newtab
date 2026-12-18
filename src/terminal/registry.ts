@@ -129,7 +129,6 @@ export class CommandRegistry {
     } catch {
       return { base, candidates: [] };
     }
-    const p = partial.toLowerCase();
     const out: CompletionCandidate[] = [];
     for (const c of provided) {
       const cand: CompletionCandidate = typeof c === 'string'
