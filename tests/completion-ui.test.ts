@@ -87,6 +87,15 @@ describe('completion suggestion panel', () => {
     expect(panel().hidden).toBe(false);
   });
 
+  it('escapes spaces in Ghost Text so the preview matches the accepted token', () => {
+    const { input, term } = setup([
+      { name: 'rm', description: 'remove', complete: () => ['report 2026.csv'], run: () => {} },
+    ]);
+    input.value = 'rm rep';
+    input.dispatchEvent(new Event('input'));
+    expect(term.ghostText()).toBe('rm report\\ 2026.csv');
+  });
+
   it('Tab reaches fuzzy-only candidates such as hsh -> hash', () => {
     const { input } = setup([
       { name: 'hash', description: 'ハッシュ', run: () => {} },
@@ -112,11 +121,11 @@ describe('completion suggestion panel', () => {
     const { input } = setup();
     input.value = 'he';
     input.dispatchEvent(new Event('input'));
-    key(input, 'Tab');
     expect(panel().hidden).toBe(false);
-    input.dispatchEvent(new Event('compositionstart'));
+    panel().querySelector('.completion-item')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(panel().hidden).toBe(true);
     expect(panel().childElementCount).toBe(0);
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
   });
 
   it('clears completion UI on form submission', () => {

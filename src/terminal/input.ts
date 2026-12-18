@@ -29,7 +29,6 @@ export class TerminalInput {
   private suggestionPanel: HTMLElement;
   private composing = false;
   private currentBase = '';
-  private currentPartial = '';
   private strictCandidates: CompletionCandidate[] = [];
 
   constructor(
@@ -142,7 +141,6 @@ export class TerminalInput {
   private refreshCompletionState(): void {
     const { base, partial, candidates } = this.opts.registry.suggestInput(this.inputEl.value);
     this.currentBase = base;
-    this.currentPartial = partial;
     this.strictCandidates = partial
       ? candidates.filter((candidate) => {
           const value = candidate.value.normalize('NFKC').toLocaleLowerCase();
@@ -223,7 +221,6 @@ export class TerminalInput {
     this.cycleList = [];
     this.cycleIndex = -1;
     this.currentBase = '';
-    this.currentPartial = '';
   }
 
   private navigateHistory(dir: 1 | -1): void {
