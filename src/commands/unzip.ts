@@ -72,6 +72,7 @@ export function planUnzip(
 const unzip: CommandDef = {
   name: 'unzip',
   description: 'ワークスペース内の ZIP をワークスペースへ展開',
+  completion: { keywords: ["解凍","展開"] },
   usage: 'unzip <file.zip> [--temp] — 既定は保存、--temp はセッション内のみ。同名ファイルは上書きせずスキップ',
   complete: (c) => (c.argIndex === 0 ? fileCandidates(c) : tempFlagCandidate(c)),
   async run(_ctx, args) {

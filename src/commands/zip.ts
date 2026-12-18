@@ -25,6 +25,7 @@ export function listZipEntries(bytes: Uint8Array): ZipEntryInfo[] {
 const zip: CommandDef = {
   name: 'zip',
   description: 'ZIP ファイルの内容確認（展開一覧）',
+  completion: { keywords: ["圧縮","アーカイブ"] },
   usage: 'zip [list] <file.zip> — ワークスペース内の ZIP の中身を一覧する',
   complete: (c) => {
     if (c.argIndex === 0) return ['list', ...fileCandidates(c)];
