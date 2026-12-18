@@ -221,6 +221,7 @@ export class TerminalInput {
     this.cycleList = [];
     this.cycleIndex = -1;
     this.currentBase = '';
+    this.ghostEl.replaceChildren();
   }
 
   private navigateHistory(dir: 1 | -1): void {

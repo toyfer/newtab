@@ -118,7 +118,7 @@ describe('completion suggestion panel', () => {
   });
 
   it('clears panel rows and completion state after a suggestion is accepted', () => {
-    const { input } = setup();
+    const { input, ghost } = setup();
     input.value = 'he';
     input.dispatchEvent(new Event('input'));
     expect(panel().hidden).toBe(false);
@@ -126,6 +126,7 @@ describe('completion suggestion panel', () => {
     expect(panel().hidden).toBe(true);
     expect(panel().childElementCount).toBe(0);
     expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    expect(ghost.childElementCount).toBe(0);
   });
 
   it('clears completion UI on form submission', () => {
