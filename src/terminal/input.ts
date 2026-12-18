@@ -30,6 +30,7 @@ export class TerminalInput {
   private composing = false;
   private currentBase = '';
   private strictCandidates: CompletionCandidate[] = [];
+  private currentPartial = '';
   private cachedInputValue = '';
 
   constructor(
@@ -84,7 +85,8 @@ export class TerminalInput {
     if (!this.composing && this.cachedInputValue !== this.inputEl.value) {
       this.refreshCompletionState();
     }
-    return this.inputEl.value ? this.strictCandidates : [];
+    if (!this.inputEl.value) return [];
+    return this.currentPartial ? this.strictCandidates : this.suggestionItems;
   }
 
   /** Full input text with the ghost candidate in place, or ''. */
@@ -148,6 +150,7 @@ export class TerminalInput {
     const { base, partial, candidates } = this.opts.registry.suggestInput(this.inputEl.value);
     this.cachedInputValue = this.inputEl.value;
     this.currentBase = base;
+    this.currentPartial = partial;
     this.strictCandidates = partial
       ? candidates.filter((candidate) => {
           const value = candidate.value.normalize('NFKC').toLocaleLowerCase();
@@ -228,6 +231,7 @@ export class TerminalInput {
     this.cycleList = [];
     this.cycleIndex = -1;
     this.currentBase = '';
+    this.currentPartial = '';
     this.cachedInputValue = this.inputEl.value;
     this.ghostEl.replaceChildren();
   }
