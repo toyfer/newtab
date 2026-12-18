@@ -52,7 +52,7 @@ export function rankCompletions(
     const key = candidate.value.toLocaleLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    ranked.push({ ...candidate, score: score + (candidate.priority ?? 0) });
+    ranked.push({ ...candidate, score });
   }
-  return ranked.sort((a, b) => b.score - a.score || a.value.localeCompare(b.value)).slice(0, limit);
+  return ranked.sort((a, b) => b.score - a.score || (b.priority ?? 0) - (a.priority ?? 0) || a.value.localeCompare(b.value)).slice(0, limit);
 }
